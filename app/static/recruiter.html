@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recruiter matching · VTU Learning and Career Hub</title>
+  <link rel="stylesheet" href="/static/style.css"><script src="/static/recruiter.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/">VTU Learning and Career Hub</a><nav><a href="/">Home</a></nav></header>
+  <main class="shell"><p class="eyebrow">Recruiter workspace</p><h1>Find opted-in candidates</h1>
+    <form id="recruiter-form" class="panel form-card">
+      <label>Job title<input name="title" maxlength="200"></label>
+      <label>Job description<textarea name="description" rows="14" minlength="30" maxlength="30000" required></textarea></label>
+      <button class="button" type="submit">Rank candidates</button>
+    </form>
+    <p id="message" class="message" role="status" aria-live="polite"></p><div id="candidates"></div>
+  </main>
+</body>
+</html>

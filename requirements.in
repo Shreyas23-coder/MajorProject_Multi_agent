@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv
+pyyaml
+bcrypt
+itsdangerous
+python-multipart
+ollama
+langgraph
+pymupdf4llm
+langchain-text-splitters

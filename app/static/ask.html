@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study assistant · VTU Learning and Career Hub</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/ask.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">VTU Learning and Career Hub</a>
+    <nav><a href="/static/assessment.html">Assessments</a><a href="/static/profile.html">My profile</a><a href="/static/jobs.html">Jobs</a></nav>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <p class="eyebrow">Local Qwen · your indexed notes · citations</p>
+      <h1>Study from your documents</h1>
+      <p>The assistant searches your notes first and cites the chunks used. Qwen runs through Ollama on this computer.</p>
+    </section>
+    <form id="ask-form" class="panel form-card">
+      <label for="query">What would you like to understand?</label>
+      <textarea id="query" name="query" rows="4" maxlength="2000" minlength="3" placeholder="For example: Explain TCP congestion control in Computer Networks." required></textarea>
+      <label for="answer-mode">Answer style</label>
+      <select id="answer-mode" name="answer-mode">
+        <option value="auto">Automatic</option>
+        <option value="short">Quick</option>
+        <option value="explain">Explain</option>
+        <option value="exam-2">Exam · 2 marks</option>
+        <option value="exam-5">Exam · 5 marks</option>
+        <option value="exam-10">Exam · 10 marks</option>
+        <option value="compare">Compare</option>
+      </select>
+      <button id="ask-button" class="button" type="submit">Ask my notes</button>
+      <p id="progress" class="message" role="status" aria-live="polite"></p>
+    </form>
+    <section id="answer" class="panel hidden" aria-live="polite"></section>
+  </main>
+  <footer>Answers are generated locally. Check the citations against your course notes.</footer>
+</body>
+</html>

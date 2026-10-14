@@ -1,0 +1,13 @@
+exams:
+  - title: Phase 2 Practice Exam
+    semester: 5
+    duration_min: 60
+    sections:
+      - type: mcq
+        skill: DSA
+        count: 5
+      - type: mcq
+        skill: DBMS
+        count: 5
+      - type: coding
+        problems: [CP001]

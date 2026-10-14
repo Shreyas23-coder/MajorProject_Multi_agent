@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assessments · VTU Learning and Career Hub</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/assessment.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/">VTU Learning and Career Hub</a><nav><a href="/static/profile.html">My profile</a><a href="/">Home</a></nav></header>
+  <main class="shell">
+    <div class="toolbar"><div><p class="eyebrow">Phase 2</p><h1>Assessments</h1></div><span id="timer" class="badge"></span></div>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+    <section id="exam-list" class="panel"><h2>Available exams</h2><div id="exams"></div></section>
+    <section id="attempt-panel" class="hidden">
+      <div class="toolbar"><h2 id="exam-title"></h2><button id="submit-exam" type="button">Submit exam</button></div>
+      <div id="questions"></div>
+    </section>
+    <section id="review-panel" class="hidden panel"><h2>Exam review</h2><div id="review"></div></section>
+  </main>
+  <footer>Answers are graded on the server. Correct answers and explanations appear after submission.</footer>
+</body>
+</html>

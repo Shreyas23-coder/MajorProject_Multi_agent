@@ -1,0 +1,34 @@
+target_score: 60
+roles:
+  - role: Backend Developer
+    weights: {DSA: 0.20, DBMS: 0.20, JavaScript: 0.20, Backend: 0.15, Coding: 0.10, Networks: 0.05, OS: 0.05, Aptitude: 0.05}
+    search_queries: ["backend developer fresher", "node.js developer fresher"]
+    title_keywords: [backend, "back end", node, "api developer"]
+  - role: Frontend Developer
+    weights: {JavaScript: 0.30, React: 0.25, Coding: 0.10, DSA: 0.10, Aptitude: 0.10, Networks: 0.10, DBMS: 0.05}
+    search_queries: ["frontend developer fresher", "react developer fresher"]
+    title_keywords: [frontend, "front end", react, "ui developer"]
+  - role: Full Stack Developer
+    weights: {JavaScript: 0.20, React: 0.15, Backend: 0.15, DBMS: 0.15, DSA: 0.15, Coding: 0.10, Networks: 0.05, Aptitude: 0.05}
+    search_queries: ["full stack developer fresher", "mern developer fresher"]
+    title_keywords: ["full stack", fullstack, mern, "web developer"]
+  - role: Software Engineer
+    weights: {DSA: 0.30, Coding: 0.20, Aptitude: 0.15, DBMS: 0.10, OS: 0.10, Networks: 0.05, JavaScript: 0.05, Backend: 0.05}
+    search_queries: ["software engineer fresher", "sde intern"]
+    title_keywords: ["software engineer", sde, "software developer", "associate engineer"]
+  - role: Data Analyst
+    weights: {DBMS: 0.35, Aptitude: 0.25, Coding: 0.15, AI: 0.15, DSA: 0.10}
+    search_queries: ["data analyst fresher", "sql analyst intern"]
+    title_keywords: ["data analyst", "business analyst", "sql developer", "bi analyst"]
+  - role: Cloud / DevOps Engineer
+    weights: {Cloud: 0.30, Networks: 0.20, OS: 0.20, Coding: 0.15, Backend: 0.10, DBMS: 0.05}
+    search_queries: ["cloud engineer fresher", "devops intern"]
+    title_keywords: [cloud, devops, sre, "site reliability", infrastructure]
+  - role: ML / AI Engineer
+    weights: {AI: 0.35, Coding: 0.20, DSA: 0.15, Aptitude: 0.10, DBMS: 0.10, Cloud: 0.10}
+    search_queries: ["machine learning engineer fresher", "ai engineer intern"]
+    title_keywords: ["machine learning", "ml engineer", "ai engineer", "data scientist", nlp]
+  - role: QA / Test Engineer
+    weights: {Aptitude: 0.25, Coding: 0.20, DBMS: 0.15, JavaScript: 0.15, Backend: 0.10, Networks: 0.05, OS: 0.05, DSA: 0.05}
+    search_queries: ["qa engineer fresher", "test engineer intern"]
+    title_keywords: [qa, "quality assurance", "test engineer", sdet, tester]

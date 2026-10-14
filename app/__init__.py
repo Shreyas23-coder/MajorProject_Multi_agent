@@ -1,0 +1,1 @@
+"""VTU Agentic Knowledge Engine application package."""

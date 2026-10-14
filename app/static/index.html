@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VTU Learning and Career Hub</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">VTU Learning and Career Hub</a>
+    <nav><a href="/static/ask.html">Study assistant</a><a href="/static/assessment.html">Assessments</a><a href="/static/profile.html">My profile</a><a href="/static/jobs.html">Jobs</a><a href="/static/paste_jd.html">Paste a JD</a><a href="/static/recruiter.html">Recruiter</a><button id="logout" class="quiet hidden">Sign out</button></nav>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <p class="eyebrow">Local study and career workspace</p>
+      <h1>Build knowledge. See your next step.</h1>
+      <p>Assessment scores are calculated by the app. Your notes and profiles stay in the local SQLite database.</p>
+    </section>
+    <section id="signed-in" class="panel hidden">
+      <h2 id="welcome">Welcome</h2>
+      <p>Ask questions from your local notes, then explore assessments and career tools.</p>
+      <div class="actions"><a class="button" href="/static/ask.html">Ask from my notes</a><a class="button secondary" href="/static/assessment.html">Open assessments</a><a class="button secondary" href="/static/profile.html">View skill profile</a></div>
+    </section>
+    <section id="auth-panel" class="auth-grid">
+      <form id="login-form" class="panel form-card">
+        <h2>Sign in</h2>
+        <label>Email or USN<input name="identifier" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="button" type="submit">Sign in</button>
+      </form>
+      <form id="register-form" class="panel form-card">
+        <h2>Create student account</h2>
+        <label>Name<input name="name" autocomplete="name" maxlength="120" required></label>
+        <label>Email (optional)<input name="email" type="email" autocomplete="email"></label>
+        <label>USN (optional)<input name="usn" autocomplete="username" maxlength="40"></label>
+        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+        <button class="button" type="submit">Create account</button>
+        <small>Provide an email address or USN. Passwords are stored as bcrypt hashes.</small>
+      </form>
+    </section>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+  </main>
+  <footer>Prototype for local use. Sign-in sessions are signed by this app.</footer>
+</body>
+</html>

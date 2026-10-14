@@ -1,0 +1,24 @@
+question,expected_mode,expected_marks,expected_pages_or_topics,should_refuse
+"How are LAN and WAN distinguished by geographic coverage and network structure?",compare,,CN_notes.md,no
+"What are the main functions of the data link layer, including framing and error control?",explain,,CN_notes.md,no
+"How does process scheduling choose among ready processes, and what is interprocess communication used for?",explain,,os_notes.pdf.md,no
+"What are the necessary conditions for a deadlock to occur in an operating system?",explain,,os_notes.pdf.md,no
+"How do Big-O, Big-Theta, and Big-Omega describe an algorithm's asymptotic performance?",explain,,ADA_notes.pdf.md,no
+"Explain divide-and-conquer and how merge sort splits and combines its input.",explain,,ADA_notes.pdf.md,no
+"How does a singly linked list represent nodes, and how can insertion at the front be performed?",explain,,DSA_notes.pdf.md,no
+"What are binary tree traversals, and how do preorder, inorder, and postorder differ?",compare,,DSA_notes.pdf.md,no
+"What characteristics distinguish the database approach from traditional file processing?",compare,,DBMS_notes.pdf.md,no
+"What are the roles of database administrators and the workers behind the scene?",explain,,DBMS_notes.pdf.md,no
+"How can a multiplexer implement a combinational logic function?",explain,,DDCO_3.md,no
+"What is cache memory, and how can it reduce average memory access time?",short,,DDCO_3.md,no
+"How is a binomial probability distribution defined, and what do n and p represent?",explain,,maths_3_notes.md,no
+"How can a binomial distribution be fitted to observed frequency data?",explain,,maths_3_notes.md,no
+"What does statistical learning mean in machine learning, and how does it use data?",explain,,ML_notes.pdf.md,no
+"Which data quality concerns can affect a machine-learning process?",explain,,ML_notes.pdf.md,no
+"What distributed-system models and enabling technologies are described in the cloud-computing notes?",explain,,CC_notes.md,no
+"How did cloud computing evolve from internet computing, and what platform changes are described?",explain,,CC_notes.md,no
+"Why is software engineering described as a layered technology, and what layers are involved?",explain,,SEPM_notes.pdf.md,no
+"What is a finite automaton, and how does a deterministic finite automaton differ from a nondeterministic one?",compare,,TOC_notes.md,no
+"Give me a recipe for biryani.",,, ,yes
+"What is the current weather in Bengaluru?",,, ,yes
+"Explain photosynthesis in plants.",,, ,yes

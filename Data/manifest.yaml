@@ -1,0 +1,329 @@
+# Source metadata checked against the local converted document and official VTU scheme pages.
+# `module: 0` means the file spans multiple modules or has no reliable single-module label.
+# The ingester assigns individual chunks a module only when the source contains an explicit heading.
+# `semester: 0` means the source covers multiple/alternate semesters or its semester is unverified.
+# MULTI-COURSE codes list course codes printed in combined syllabus files. UNMAPPED means no safe
+# VTU course code could be established from the supplied document. Legacy source codes are retained.
+# Official 2022 scheme: https://vtu.ac.in/en/b-e-scheme-syllabus/
+
+- file: "1_Big-Data-Analytics-by-Seema-Acharya-pdf.md"
+  subject: "Big Data Analytics"
+  code: "BCS714D"
+  semester: 7
+  module: 0
+  type: textbook
+
+- file: "2ndyear_syllabus.md"
+  subject: "CSE 3rd and 4th semester syllabus collection"
+  code: "MULTI-COURSE: BCS301, BCS302, BCS303, BCS304, BCSL305, BCS306A, BCS306B, BSCK307, BCS358A-D, BCS401, BCS402, BCS403, BCSL404, BCS405A-D, BCS456A-C, BCSL456D"
+  semester: 0
+  module: 0
+  type: syllabus
+
+- file: "5thsem_syllabus.md"
+  subject: "CSE 5th semester syllabus collection"
+  code: "MULTI-COURSE: BCS501, BCS502, BCS503, BCSL504, BAI515A/BCS515A, BCS515B, BCS515C, BCS515D, BCS508"
+  semester: 5
+  module: 0
+  type: syllabus
+
+- file: "6thsem_syllabus.md"
+  subject: "CSE 6th semester syllabus collection"
+  code: "MULTI-COURSE: BCS601, BCS602, BCS613A-D, BCS654A-B, BIS654C, BAI654D, BCSL606, BIS657A, BAIL657C, BCSL657D"
+  semester: 6
+  module: 0
+  type: syllabus
+
+- file: "7thsem_syllabus.md"
+  subject: "CSE 7th semester syllabus collection"
+  code: "MULTI-COURSE: BCS701, BCS702, BCS703"
+  semester: 7
+  module: 0
+  type: syllabus
+
+- file: "ADA_notes.pdf.md"
+  subject: "Analysis and Design of Algorithms"
+  code: "BCS401"
+  semester: 4
+  module: 0
+  type: notes
+
+- file: "An Introduction to Parallel Programming (1).md"
+  subject: "Parallel Computing"
+  code: "BCS702"
+  semester: 7
+  module: 0
+  type: textbook
+
+- file: "BDA_notes.md"
+  subject: "Big Data Analytics (source course BIS701)"
+  code: "BIS701"
+  semester: 7
+  module: 0
+  type: notes
+
+- file: "BIOLOGY_notes.pdf.md"
+  subject: "Biology for Computer Engineers"
+  code: "BBOC407"
+  semester: 4
+  module: 0
+  type: notes
+
+- file: "BT_notes.pdf.md"
+  subject: "Blockchain Technology"
+  code: "BCS613A"
+  semester: 6
+  module: 0
+  type: notes
+
+- file: "c_notes.pdf.md"
+  subject: "Problem Solving and Programming (source course 21PSP13/23)"
+  code: "21PSP13/23"
+  semester: 0
+  module: 0
+  type: notes
+
+- file: "C_syllabus.pdf.md"
+  subject: "Principles of Programming using C"
+  code: "BPOPS203"
+  semester: 2
+  module: 0
+  type: syllabus
+
+- file: "CC_notes.md"
+  subject: "Cloud Computing"
+  code: "BCS601"
+  semester: 6
+  module: 0
+  type: notes
+
+- file: "chemistry_notes.pdf.md"
+  subject: "Applied Chemistry for CSE (source course 22CHES12/22)"
+  code: "22CHES12/22"
+  semester: 0
+  module: 0
+  type: notes
+
+- file: "Chemistry_Syllabus.pdf.md"
+  subject: "Applied Chemistry for Computer Science and Engineering"
+  code: "BCHES102/202"
+  semester: 0
+  module: 0
+  type: syllabus
+
+- file: "CloudComputingTheoryAndPractice-TB2 (1).md"
+  subject: "Cloud Computing"
+  code: "BCS601"
+  semester: 6
+  module: 0
+  type: textbook
+
+- file: "CN_notes.md"
+  subject: "Computer Networks"
+  code: "BCS502"
+  semester: 5
+  module: 0
+  type: notes
+
+- file: "Cyber Security Syllabus.md"
+  subject: "Introduction to Cyber Security"
+  code: "BETCK105I/205I"
+  semester: 0
+  module: 0
+  type: syllabus
+
+- file: "CyberSecurity_Notes.md"
+  subject: "Cyber Security (legacy R18 syllabus)"
+  code: "RA18A0521"
+  semester: 6
+  module: 0
+  type: notes
+
+- file: "DBMS_notes.pdf.md"
+  subject: "Database Management Systems"
+  code: "BCS403"
+  semester: 4
+  module: 0
+  type: notes
+
+- file: "DDCO_3.md"
+  subject: "Digital Design and Computer Organization"
+  code: "BCS302"
+  semester: 3
+  module: 0
+  type: notes
+
+- file: "DSA_notes.pdf.md"
+  subject: "Data Structures and Applications"
+  code: "BCS304"
+  semester: 3
+  module: 0
+  type: notes
+
+- file: "EC_notes.pdf.md"
+  subject: "Introduction to Electronics Engineering (mixed-scheme notes)"
+  code: "22ESC143 / 21ELN14/24"
+  semester: 0
+  module: 0
+  type: notes
+
+- file: "everyday-cryptography-fundamental-principles-and-applications-9780199695591-0199695598_compress.md"
+  subject: "Cryptography and Network Security"
+  code: "BCS703"
+  semester: 7
+  module: 0
+  type: textbook
+
+- file: "FSD_notes.pdf.md"
+  subject: "Full Stack Development"
+  code: "UNMAPPED"
+  semester: 0
+  module: 0
+  type: notes
+
+- file: "HopcroftUllman-Automata Theory06.md"
+  subject: "Theory of Computation"
+  code: "BCS503"
+  semester: 5
+  module: 0
+  type: textbook
+
+- file: "information-security-principles-and-practice-2nd-edition-stamp.md"
+  subject: "Cryptography and Network Security"
+  code: "BCS703"
+  semester: 7
+  module: 0
+  type: textbook
+
+- file: "ins_notes.md"
+  subject: "Cryptography and Network Security"
+  code: "BCS703"
+  semester: 7
+  module: 0
+  type: notes
+
+- file: "maths_3_notes.md"
+  subject: "Mathematics for Computer Science"
+  code: "BCS301"
+  semester: 3
+  module: 1
+  type: notes
+
+- file: "Maths1_syllabus.pdf.md"
+  subject: "Mathematics-I for Computer Science and Engineering"
+  code: "BMATS101 (22MATS11)"
+  semester: 1
+  module: 0
+  type: syllabus
+
+- file: "Maths2_syllabus.pdf.md"
+  subject: "Mathematics-II for Computer Science and Engineering"
+  code: "BMATS201 (22MATS21)"
+  semester: 2
+  module: 0
+  type: syllabus
+
+- file: "ML_notes.pdf.md"
+  subject: "Machine Learning"
+  code: "BCS602"
+  semester: 6
+  module: 0
+  type: notes
+
+- file: "oops_with_java_notes.md"
+  subject: "Python Programming (source course BDS306B; misleading filename)"
+  code: "BDS306B"
+  semester: 3
+  module: 0
+  type: notes
+
+- file: "os_notes.pdf.md"
+  subject: "Operating Systems"
+  code: "BCS303"
+  semester: 3
+  module: 0
+  type: notes
+
+- file: "PC_notes.pdf.md"
+  subject: "Parallel Computing"
+  code: "BCS702"
+  semester: 7
+  module: 0
+  type: notes
+
+- file: "physics_notes.pdf.md"
+  subject: "Engineering Physics (legacy CBCS-2021 notes)"
+  code: "LEGACY-CBCS-2021"
+  semester: 0
+  module: 0
+  type: notes
+
+- file: "Physics_Syllabus.pdf.md"
+  subject: "Physics for Computer Science and Engineering"
+  code: "22PHYS12/22"
+  semester: 0
+  module: 0
+  type: syllabus
+
+- file: "Python_Notes.pdf.md"
+  subject: "Python Programming"
+  code: "BCS306B"
+  semester: 3
+  module: 0
+  type: notes
+
+- file: "RM_notes.pdf.md"
+  subject: "Research Methodology and Intellectual Property Rights (legacy 21RMI56; 2022 equivalent BRMK557)"
+  code: "21RMI56"
+  semester: 5
+  module: 0
+  type: notes
+
+- file: "Roger S. Pressman_ Bruce R. Maxin - Software Engineering_ A Practitioner-s Approach-McGraw-Hill Education (2014) (1).md"
+  subject: "Software Engineering and Project Management"
+  code: "BCS501"
+  semester: 5
+  module: 0
+  type: textbook
+
+- file: "S. Sridhar- M. Vijayalakshmi - Machine Learning (2021- Oxford University Press) - libgen.li.md"
+  subject: "Machine Learning"
+  code: "BCS602"
+  semester: 6
+  module: 0
+  type: textbook
+
+- file: "SEPM_notes.pdf.md"
+  subject: "Software Engineering and Project Management"
+  code: "BCS501"
+  semester: 5
+  module: 0
+  type: notes
+
+- file: "Software Quality Assurance From Theory to Implementation.md"
+  subject: "Software Engineering and Project Management"
+  code: "BCS501"
+  semester: 5
+  module: 0
+  type: textbook
+
+- file: "Stuart Russell- Peter Norvig - Artificial Intelligence. A Modern Approach -Global Edition--Pearson (2016) (1) (1).md"
+  subject: "Artificial Intelligence"
+  code: "BCS515B"
+  semester: 5
+  module: 0
+  type: textbook
+
+- file: "Syllabus_electronics.pdf.md"
+  subject: "Introduction to Electronics and Communication"
+  code: "BESCK104C/204C"
+  semester: 0
+  module: 0
+  type: syllabus
+
+- file: "TOC_notes.md"
+  subject: "Theory of Computation"
+  code: "BCS503"
+  semester: 5
+  module: 0
+  type: notes
