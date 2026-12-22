@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1f4d">
+  <title>Sign in · VTU Compass</title>
+  <link rel="stylesheet" href="/static/style.css?v=part1-20261106e">
+  <script src="/static/app.js?v=vc-20261016c" defer></script>
+  <script src="/static/js/login.js?v=vc-20261016b" defer></script>
+</head>
+<body class="vc-page vc-login-page">
+  <main class="vc-login-layout">
+    <section class="vc-login-hero">
+      <a class="vc-login-brand" href="/static/login.html"><span class="vc-logo-mark" id="login-brand-icon"></span><span>VTU Compass</span></a>
+      <div class="vc-login-copy">
+        <p class="vc-eyebrow vc-eyebrow-dark"><span></span> VTU Compass</p>
+        <h1>Learn from your<br>own notes.<br><span>Land the right job.</span></h1>
+        <p class="vc-login-description">Your study assistant answers from your notes, while your career match is shaped by your actual skill profile.</p>
+        <div class="vc-login-preview" aria-label="A preview of VTU Compass">
+          <article class="vc-preview-card">
+            <span class="vc-preview-icon" id="preview-notes-icon"></span>
+            <span class="vc-preview-copy"><strong>Study assistant</strong><small>Concepts grounded in your VTU notes</small></span>
+            <span class="vc-preview-tag">Cited</span>
+          </article>
+          <article class="vc-preview-card vc-preview-offset">
+            <span class="vc-preview-icon" id="preview-skills-icon"></span>
+            <span class="vc-preview-copy"><strong>Skill radar</strong><small>Progress based on your assessments</small></span>
+            <span class="vc-preview-score">11</span>
+          </article>
+          <article class="vc-preview-card">
+            <span class="vc-preview-icon" id="preview-career-icon"></span>
+            <span class="vc-preview-copy"><strong>Career match</strong><small>Entry-level roles ranked by your skills</small></span>
+            <span class="vc-preview-tag">Local</span>
+          </article>
+        </div>
+      </div>
+      <p class="vc-login-footnote">For VTU engineering students · Computer Networks, DBMS, Operating Systems &amp; more</p>
+    </section>
+
+    <section class="vc-login-form-side">
+      <div class="vc-auth-card">
+        <div class="vc-auth-heading">
+          <h2 id="auth-heading">Welcome back</h2>
+          <p id="auth-subtitle">Sign in to continue your learning journey.</p>
+        </div>
+        <div class="vc-role-switch" role="group" aria-label="Choose account type">
+          <button type="button" class="is-selected" data-role-choice="student" aria-pressed="true">Student</button>
+          <button type="button" data-role-choice="recruiter" aria-pressed="false">Recruiter</button>
+        </div>
+        <form id="login-form" class="vc-auth-form">
+          <label for="identifier">USN or Email
+            <input id="identifier" name="identifier" type="text" placeholder="4SO22CS104 or your email" autocomplete="username" required>
+          </label>
+          <label for="password">Password
+            <input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+          </label>
+          <div class="vc-auth-options">
+            <label class="vc-check-label"><input id="remember-identifier" type="checkbox"> <span>Remember me</span></label>
+            <span class="vc-muted-small">Use your registered account</span>
+          </div>
+          <p id="login-message" class="vc-form-message" role="status" aria-live="polite"></p>
+          <button id="login-submit" class="vc-button vc-button-primary vc-button-wide" type="submit">Sign in as Student <span class="vc-arrow-chip"></span></button>
+          <p class="vc-auth-switch">New to VTU Compass? <button id="show-register" class="vc-inline-link" type="button">Create an account</button></p>
+        </form>
+        <form id="register-form" class="vc-auth-form" hidden>
+          <label for="register-name">Full name
+            <input id="register-name" name="name" type="text" autocomplete="name" required>
+          </label>
+          <label for="register-usn">USN <span class="vc-label-note">or</span> email
+            <input id="register-usn" name="usn" type="text" autocomplete="username">
+          </label>
+          <label for="register-email">Email <span class="vc-label-note">optional if USN is provided</span>
+            <input id="register-email" name="email" type="email" autocomplete="email">
+          </label>
+          <label for="register-password">Password
+            <input id="register-password" name="password" type="password" minlength="10" autocomplete="new-password" required>
+          </label>
+          <p id="register-message" class="vc-form-message" role="status" aria-live="polite"></p>
+          <button id="register-submit" class="vc-button vc-button-primary vc-button-wide" type="submit">Create student account <span class="vc-arrow-chip"></span></button>
+          <p class="vc-auth-switch">Already have an account? <button id="show-login" class="vc-inline-link" type="button">Sign in</button></p>
+        </form>
+      </div>
+      <p class="vc-legal-note">Your account stays on this local application.</p>
+    </section>
+  </main>
+</body>
+</html>

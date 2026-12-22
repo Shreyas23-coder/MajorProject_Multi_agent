@@ -27,7 +27,7 @@ roles:
   - role: ML / AI Engineer
     weights: {AI: 0.35, Coding: 0.20, DSA: 0.15, Aptitude: 0.10, DBMS: 0.10, Cloud: 0.10}
     search_queries: ["machine learning engineer fresher", "ai engineer intern"]
-    title_keywords: ["machine learning", "ml engineer", "ai engineer", "data scientist", nlp]
+    title_keywords: ["machine learning", "ml engineer", "ai engineer", "agentic ai", agentic, "ai agent", "autonomous agent", "multi-agent", "cognitive architecture", "data scientist", nlp]
   - role: QA / Test Engineer
     weights: {Aptitude: 0.25, Coding: 0.20, DBMS: 0.15, JavaScript: 0.15, Backend: 0.10, Networks: 0.05, OS: 0.05, DSA: 0.05}
     search_queries: ["qa engineer fresher", "test engineer intern"]

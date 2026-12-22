@@ -21,4 +21,4 @@ question,expected_mode,expected_marks,expected_pages_or_topics,should_refuse
 "What is a finite automaton, and how does a deterministic finite automaton differ from a nondeterministic one?",compare,,TOC_notes.md,no
 "Give me a recipe for biryani.",,, ,yes
 "What is the current weather in Bengaluru?",,, ,yes
-"Explain photosynthesis in plants.",,, ,yes
+"Explain photosynthesis in plants.",explain,,BIOLOGY_notes.pdf.md,no

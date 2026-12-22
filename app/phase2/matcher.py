@@ -6,7 +6,14 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.phase2.roles import fit_role, load_role_templates, load_skill_synonyms, skill_score
+from app.config import JOB_FIT_TARGET
+from app.phase2.roles import (
+    fit_role,
+    inspect_job_requirements,
+    load_role_templates,
+    load_skill_synonyms,
+    skill_score,
+)
 
 NOISE_TERMS = ("senior", "lead", "manager", "principal", "architect", "director", "head of")
 
@@ -38,6 +45,36 @@ def recognize_role(title: str, roles: Sequence[Mapping[str, Any]]) -> Mapping[st
     return None
 
 
+def job_skill_weights(
+    job: Mapping[str, Any],
+    role: Mapping[str, Any],
+    synonyms: Mapping[str, Sequence[str]],
+    *,
+    apply_requirement_weights: bool = True,
+) -> tuple[dict[str, float], list[str], dict[str, Any]]:
+    """Build normalized skill weights shared by job cards and pasted JDs."""
+    title = str(job.get("title") or "")
+    description = str(job.get("description") or job.get("snippet") or "")
+    requirements = inspect_job_requirements(title, description, synonyms)
+    searchable = f"{title} {requirements['allowed_text']}"
+    adjusted = {str(skill): float(weight) for skill, weight in role["weights"].items()}
+    hits: list[str] = []
+    for skill, terms in synonyms.items():
+        if any(_contains_phrase(searchable, str(term)) for term in terms):
+            adjusted[str(skill)] = adjusted.get(str(skill), 0.0) + 0.10
+            hits.append(str(skill))
+
+    if apply_requirement_weights:
+        must_have = set(requirements["must_have"])
+        nice_to_have = set(requirements["nice_to_have"]) - must_have
+        for skill in adjusted:
+            adjusted[skill] *= 0.5 if skill in nice_to_have else 2.0
+
+    total_weight = sum(adjusted.values())
+    normalized = {skill: weight / total_weight for skill, weight in adjusted.items()} if total_weight else {}
+    return normalized, sorted(hits), requirements
+
+
 def score_job(
     job: Mapping[str, Any],
     scores: Mapping[str, Any],
@@ -45,6 +82,9 @@ def score_job(
     target: float | None = None,
     roles: Sequence[Mapping[str, Any]] | None = None,
     synonyms: Mapping[str, Sequence[str]] | None = None,
+    role_override: Mapping[str, Any] | None = None,
+    apply_requirement_weights: bool = True,
+    include_scoring_weights: bool = False,
 ) -> dict[str, Any] | None:
     """Score one job and return strengths, gaps, and its role grouping."""
     if roles is None or target is None:
@@ -55,21 +95,20 @@ def score_job(
         synonyms = load_skill_synonyms()
 
     title = str(job.get("title") or "")
-    role = recognize_role(title, roles)
+    role = role_override or recognize_role(title, roles)
     if role is None:
         return None
 
-    adjusted = {skill: float(weight) for skill, weight in role["weights"].items()}
-    searchable = f"{title} {job.get('snippet') or ''}"
-    hits: list[str] = []
-    for skill, terms in synonyms.items():
-        if any(_contains_phrase(searchable, str(term)) for term in terms):
-            adjusted[skill] = adjusted.get(skill, 0.0) + 0.10
-            hits.append(skill)
-    total_weight = sum(adjusted.values())
-    normalized = {skill: weight / total_weight for skill, weight in adjusted.items()}
+    normalized, hits, _requirements = job_skill_weights(
+        job,
+        role,
+        synonyms,
+        apply_requirement_weights=apply_requirement_weights,
+    )
 
-    fit, used = fit_role(scores, normalized, target)
+    # Job fit uses its own configurable score target. Role/profile fit continues
+    # to use the 60-point target from the role templates via fit_role elsewhere.
+    fit, used = fit_role(scores, normalized, JOB_FIT_TARGET)
     if fit is None:
         return None
     matched: list[str] = []
@@ -84,23 +123,26 @@ def score_job(
             missing.append(skill)
 
     group = "Top matches" if fit >= 60 else "Stretch roles" if fit >= 40 else "Hidden"
-    return {
+    result = {
         **job,
         "role_guess": role["role"],
         "fit": fit,
         "skills_used": used,
         "matched_skills": sorted(matched),
         "missing_skills": sorted(missing),
-        "skill_hits": sorted(hits),
+        "skill_hits": hits,
         "group": group,
     }
+    if include_scoring_weights:
+        result["_scoring_weights"] = normalized
+    return result
 
 
 def rank_jobs(
     jobs: Sequence[Mapping[str, Any]],
     scores: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
-    """Score jobs and sort by fit then posted date, dropping low-fit/noise rows."""
+    """Score jobs and sort by fit, matched skills, then posting date."""
     target, roles = load_role_templates()
     synonyms = load_skill_synonyms()
     ranked = [
@@ -110,7 +152,11 @@ def rank_jobs(
         and result["fit"] >= 40
     ]
     ranked.sort(
-        key=lambda job: (job["fit"], str(job.get("posted_at") or "")),
+        key=lambda job: (
+            job["fit"],
+            len(job.get("matched_skills") or []),
+            str(job.get("posted_at") or ""),
+        ),
         reverse=True,
     )
     return ranked

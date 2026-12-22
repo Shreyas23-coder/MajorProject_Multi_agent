@@ -28,13 +28,21 @@ def _pick_questions(
     skill: str,
     count: int,
     already_used: set[str],
+    topics: list[str] | None = None,
 ) -> list[str]:
     if skill not in SKILLS:
         raise ValueError(f"Unknown exam skill: {skill}")
-    candidates = connection.execute(
-        "SELECT id, difficulty FROM questions WHERE skill = ? AND active = 1",
-        (skill,),
-    ).fetchall()
+    if topics:
+        placeholders = ", ".join("?" for _ in topics)
+        candidates = connection.execute(
+            f"SELECT id, difficulty FROM questions WHERE skill = ? AND active = 1 AND topic IN ({placeholders})",
+            (skill, *topics),
+        ).fetchall()
+    else:
+        candidates = connection.execute(
+            "SELECT id, difficulty FROM questions WHERE skill = ? AND active = 1",
+            (skill,),
+        ).fetchall()
     available = [row for row in candidates if row["id"] not in already_used]
     if len(available) < count:
         raise ValueError(
@@ -93,7 +101,13 @@ def start_attempt(user_id: int, exam_id: int) -> dict[str, Any]:
                 if count < 1:
                     raise ValueError("MCQ section count must be positive.")
                 question_ids.extend(
-                    _pick_questions(connection, str(section.get("skill", "")), count, used_question_ids)
+                    _pick_questions(
+                        connection,
+                        str(section.get("skill", "")),
+                        count,
+                        used_question_ids,
+                        [str(topic) for topic in section.get("topics", [])] or None,
+                    )
                 )
             elif section_type == "coding":
                 ids = section.get("problems")
@@ -141,7 +155,8 @@ def get_attempt(user_id: int, attempt_id: int) -> dict[str, Any]:
     try:
         attempt = connection.execute(
             """
-            SELECT at.id, at.exam_id, at.started_at, at.deadline_at, at.status, e.title
+            SELECT at.id, at.exam_id, at.started_at, at.deadline_at, at.status,
+                   e.title, e.sections_json
             FROM attempts AS at JOIN exams AS e ON e.id = at.exam_id
             WHERE at.id = ? AND at.user_id = ?
             """,
@@ -149,6 +164,18 @@ def get_attempt(user_id: int, attempt_id: int) -> dict[str, Any]:
         ).fetchone()
         if not attempt:
             raise ValueError("Attempt was not found.")
+
+        section_names: dict[int, str] = {}
+        coding_section_name = "Coding"
+        next_position = 0
+        for section in json.loads(attempt["sections_json"]):
+            if section.get("type") == "mcq":
+                section_name = str(section.get("name") or section.get("skill") or "Section")
+                for position in range(next_position, next_position + int(section.get("count", 0))):
+                    section_names[position] = section_name
+                next_position += int(section.get("count", 0))
+            elif section.get("type") == "coding":
+                coding_section_name = str(section.get("name") or "Coding")
 
         question_rows = connection.execute(
             """
@@ -177,6 +204,7 @@ def get_attempt(user_id: int, attempt_id: int) -> dict[str, Any]:
                 },
                 "chosen": row["chosen"],
                 "position": row["position"],
+                "section_name": section_names.get(row["position"], row["skill"]),
             }
             for row in question_rows
         ]
@@ -214,6 +242,7 @@ def get_attempt(user_id: int, attempt_id: int) -> dict[str, Any]:
                         for test in visible_tests
                     ],
                     "position": row["position"],
+                    "section_name": coding_section_name,
                 }
             )
 
@@ -226,6 +255,7 @@ def get_attempt(user_id: int, attempt_id: int) -> dict[str, Any]:
             "status": attempt["status"],
             "questions": questions,
             "coding_problems": problems,
+            "coding_section_name": coding_section_name,
         }
     finally:
         connection.close()

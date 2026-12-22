@@ -1,0 +1,145 @@
+exams:
+  - title: Full Stack Developer Assessment
+    semester: 7
+    duration_min: 90
+    available_on: '2026-10-18'
+    sections:
+      - type: mcq
+        name: Data Structures and Algorithms
+        skill: DSA
+        count: 5
+      - type: mcq
+        name: Database Foundations
+        skill: DBMS
+        count: 5
+      - type: mcq
+        name: Operating Systems
+        skill: OS
+        count: 5
+      - type: mcq
+        name: Computer Networks
+        skill: Networks
+        count: 5
+      - type: mcq
+        name: Quantitative Reasoning
+        skill: Aptitude
+        count: 5
+        topics: [Quantitative Reasoning]
+      - type: mcq
+        name: JavaScript Fundamentals
+        skill: JavaScript
+        count: 5
+        topics: [JavaScript Fundamentals]
+      - type: mcq
+        name: Programming Challenge
+        skill: Coding
+        count: 5
+        topics: [Python Fundamentals, Algorithms, Debugging]
+  - title: Computer Networks Mock
+    semester: 5
+    duration_min: 45
+    available_on: '2026-10-20'
+    sections:
+      - type: mcq
+        name: TCP and IP Basics
+        skill: Networks
+        count: 7
+        topics: [TCP, Addressing, Subnetting]
+      - type: mcq
+        name: Routing
+        skill: Networks
+        count: 7
+        topics: [Routing]
+      - type: mcq
+        name: Application Layer
+        skill: Networks
+        count: 6
+        topics: [DNS, HTTP]
+  - title: DBMS Comprehensive
+    semester: 5
+    duration_min: 60
+    available_on: '2026-10-22'
+    sections:
+      - type: mcq
+        name: Relational Keys and Queries
+        skill: DBMS
+        count: 8
+        topics: [Keys, SQL joins, SQL Queries]
+      - type: mcq
+        name: Normalization
+        skill: DBMS
+        count: 8
+        topics: [Normalization]
+      - type: mcq
+        name: Transactions and Concurrency
+        skill: DBMS
+        count: 7
+        topics: [Transactions]
+      - type: mcq
+        name: Indexing and Recovery
+        skill: DBMS
+        count: 7
+        topics: [Indexes, Recovery]
+  - title: Operating Systems Drill
+    semester: 5
+    duration_min: 30
+    available_on: '2026-10-25'
+    sections:
+      - type: mcq
+        name: Process Management
+        skill: OS
+        count: 8
+        topics: [Processes, Scheduling, Synchronization, Deadlocks]
+      - type: mcq
+        name: Memory and File Systems
+        skill: OS
+        count: 7
+        topics: [Memory, File Systems]
+  - title: Aptitude Sprint
+    semester: 5
+    duration_min: 20
+    available_on: '2026-10-27'
+    sections:
+      - type: mcq
+        name: Quantitative and Logical Reasoning
+        skill: Aptitude
+        count: 15
+        topics: [Quantitative Reasoning]
+  - title: Coding Challenge
+    semester: 5
+    duration_min: 75
+    available_on: '2026-10-30'
+    sections:
+      - type: mcq
+        name: Python Fundamentals
+        skill: Coding
+        count: 4
+        topics: [Python Fundamentals]
+      - type: mcq
+        name: Algorithms
+        skill: Coding
+        count: 4
+        topics: [Algorithms]
+      - type: mcq
+        name: Debugging and Complexity
+        skill: Coding
+        count: 4
+        topics: [Debugging]
+  - title: VTU Compass Skills Starter
+    semester: 5
+    duration_min: 45
+    sections:
+      - type: mcq
+        skill: DSA
+        count: 5
+      - type: mcq
+        skill: DBMS
+        count: 5
+      - type: mcq
+        skill: OS
+        count: 5
+      - type: mcq
+        skill: Networks
+        count: 5
+      - type: coding
+        problems: [CP001]

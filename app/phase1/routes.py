@@ -25,6 +25,7 @@ class AskRequest(BaseModel):
     query: str = Field(min_length=3, max_length=2000)
     mode: Literal["short", "explain", "exam", "compare"] | None = None
     marks: Literal[2, 5, 10] | None = None
+    answer_style: Literal["strict", "enriched"] | None = None
 
 
 class IndustryExtraRequest(BaseModel):
@@ -74,15 +75,22 @@ def _answer_events(
     query: str,
     requested_mode: str | None = None,
     requested_marks: int | None = None,
+    answer_style: Literal["strict", "enriched"] | None = None,
 ):
     started = time.perf_counter()
+    style = answer_style or "strict"
     state: dict[str, Any] = {
         "user_id": user_id,
         "query": query,
         "requested_mode": requested_mode,
         "requested_marks": requested_marks,
+        "answer_style": style,
         "retries": 0,
     }
+    if requested_mode is not None or requested_marks is not None or answer_style is not None:
+        # Explicit UI choices must reach the structured answer path even when
+        # automatic-mode rollout is still controlled by ANSWER_V2.
+        state["answer_v2"] = True
     yield _event({"type": "progress", "step": "Understanding your question…"})
     labels = {
         "retrieve": "Searching your notes…",
@@ -104,6 +112,7 @@ def _answer_events(
         if not answer:
             raise RuntimeError("The study workflow did not produce an answer.")
         answer["latency_seconds"] = round(time.perf_counter() - started, 2)
+        answer["answer_style"] = answer.get("answer_style") or style
         answer["_plan"] = state.get("plan", {})
         event_id = _save_event(user_id, query, answer)
         answer.pop("_plan", None)
@@ -122,7 +131,7 @@ def ask(payload: AskRequest, user: dict[str, Any] = Depends(student_only)) -> St
     if len(query) < 3:
         raise HTTPException(status_code=422, detail="Enter a question with at least three characters.")
     return StreamingResponse(
-        _answer_events(user["id"], query, payload.mode, payload.marks),
+        _answer_events(user["id"], query, payload.mode, payload.marks, payload.answer_style),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

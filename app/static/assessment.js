@@ -2,6 +2,8 @@ const $ = (id) => document.getElementById(id);
 let activeAttempt = null;
 let timerHandle = null;
 let submitting = false;
+const pendingAnswerSaves = new Set();
+let activeQuestionIndex = 0;
 
 function message(text, error = false) {
   const node = $("message");
@@ -32,13 +34,55 @@ async function loadExams() {
     addText(root, "p", "No exams are available yet. Add human-reviewed questions, import them, then create an exam.");
     return;
   }
-  for (const item of exams) {
+  for (const [index, item] of exams.entries()) {
     const card = document.createElement("article");
-    card.className = "question-card panel";
-    addText(card, "h3", item.title);
-    addText(card, "p", `${item.duration_min} minutes${item.semester ? ` · Semester ${item.semester}` : ""}`);
-    const button = addText(card, "button", "Start exam");
+    card.className = `vc-card vc-exam-card vc-reveal${index % 3 === 1 ? " is-sky" : index % 3 === 2 ? " is-cyan" : ""}`;
+
+    const head = document.createElement("div");
+    head.className = "vc-exam-card-head";
+    const icon = document.createElement("span");
+    icon.className = `vc-exam-icon${index % 3 === 1 ? " is-sky" : index % 3 === 2 ? " is-cyan" : ""}`;
+    icon.append(window.VTUCompass.icon("document"));
+    head.append(icon);
+
+    const bestScore = item.best_score ?? item.best;
+    if (bestScore !== null && bestScore !== undefined && Number.isFinite(Number(bestScore))) {
+      const best = document.createElement("span");
+      best.className = "vc-exam-best";
+      best.append(window.VTUCompass.icon("spark"), document.createTextNode(`Best: ${bestScore}`));
+      head.append(best);
+    }
+    card.append(head);
+
+    addText(card, "h2", item.title);
+    const availability = item.available || (item.semester ? `Semester ${item.semester}` : "");
+    if (availability) addText(card, "p", availability, "vc-exam-available");
+
+    const metadata = [];
+    if (item.duration_min !== null && item.duration_min !== undefined) {
+      metadata.push(["clock", `${item.duration_min}m`]);
+    }
+    if (item.question_count !== null && item.question_count !== undefined) {
+      metadata.push(["document", `${item.question_count}q`]);
+    }
+    if (item.section_count !== null && item.section_count !== undefined) {
+      metadata.push(["layers", `${item.section_count}s`]);
+    }
+    if (metadata.length) {
+      const meta = document.createElement("div");
+      meta.className = "vc-exam-meta";
+      metadata.forEach(([iconName, value]) => {
+        const itemMeta = document.createElement("span");
+        itemMeta.append(window.VTUCompass.icon(iconName), document.createTextNode(value));
+        meta.append(itemMeta);
+      });
+      card.append(meta);
+    }
+
+    const button = addText(card, "button", bestScore === null || bestScore === undefined ? "Start" : "Retake", "vc-button vc-button-primary");
     button.type = "button";
+    button.append(document.createElement("span"));
+    button.lastElementChild.className = "vc-arrow-chip";
     button.addEventListener("click", async () => {
       try {
         activeAttempt = await api(`/phase2/exams/${item.id}/attempts`, { method: "POST", body: "{}" });
@@ -48,15 +92,55 @@ async function loadExams() {
     });
     root.append(card);
   }
+  window.VTUCompass?.revealOnScroll();
+}
+
+function questionSection(item) {
+  return item.section_name || item.skill || "Section";
 }
 
 function renderQuestions(attempt) {
   const root = $("questions");
   root.replaceChildren();
-  for (const item of attempt.questions) {
+  const tabs = $("section-tabs");
+  const palette = $("question-palette");
+  tabs.replaceChildren();
+  palette.replaceChildren();
+  const codingSectionName = attempt.coding_section_name || "Coding";
+  const sectionNames = [...new Set(attempt.questions.map(questionSection))];
+  const sections = [...sectionNames, ...(attempt.coding_problems.length ? [codingSectionName] : [])];
+  for (const [index, sectionName] of sectionNames.entries()) {
+    const tab = addText(tabs, "button", sectionName);
+    tab.type = "button";
+    tab.classList.toggle("active", index === 0);
+    tab.addEventListener("click", () => {
+      activeQuestionIndex = attempt.questions.findIndex((item) => questionSection(item) === sectionName);
+      updateCurrentQuestion();
+    });
+  }
+  if (attempt.coding_problems.length) {
+    const tab = addText(tabs, "button", codingSectionName);
+    tab.type = "button";
+    tab.addEventListener("click", () => {
+      activeQuestionIndex = attempt.questions.length;
+      updateCurrentQuestion();
+    });
+  }
+  for (const [index, item] of attempt.questions.entries()) {
+    const jump = addText(palette, "button", String(item.position + 1));
+    jump.type = "button";
+    jump.setAttribute("aria-label", `Go to question ${item.position + 1}`);
+    jump.classList.toggle("answered", Boolean(item.chosen));
+    jump.addEventListener("click", () => {
+      activeQuestionIndex = index;
+      updateCurrentQuestion();
+    });
+  }
+  for (const [index, item] of attempt.questions.entries()) {
     const card = document.createElement("article");
-    card.className = "question-card panel";
-    addText(card, "span", `${item.skill}${item.topic ? ` · ${item.topic}` : ""} · ${item.difficulty}`, "badge");
+    card.className = "question-card panel exam-question-card";
+    card.id = `question-${index}`;
+    addText(card, "span", `${questionSection(item)}${item.topic ? ` · ${item.topic}` : ""} · ${item.difficulty}`, "badge");
     const fieldset = document.createElement("fieldset");
     const legend = document.createElement("legend");
     legend.textContent = `${item.position + 1}. ${item.question}`;
@@ -70,10 +154,22 @@ function renderQuestions(attempt) {
       input.value = letter;
       input.checked = item.chosen === letter;
       input.addEventListener("change", async () => {
+        const savePromise = api(`/phase2/attempts/${attempt.id}/answers`, {
+          method: "POST",
+          body: JSON.stringify({ question_id: item.id, chosen: letter }),
+        });
+        pendingAnswerSaves.add(savePromise);
         try {
-          await api(`/phase2/attempts/${attempt.id}/answers`, { method: "POST", body: JSON.stringify({ question_id: item.id, chosen: letter }) });
+          await savePromise;
+          item.chosen = letter;
+          const paletteButton = palette.children[index];
+          paletteButton?.classList.add("answered");
+          const nowAnswered = root.querySelectorAll("input[type=radio]:checked").length;
+          updateCurrentQuestion();
+          $("question-position").textContent = `${activeQuestionIndex + 1} of ${attempt.questions.length + attempt.coding_problems.length} · ${nowAnswered} of ${attempt.questions.length} answered`;
           message("Answer saved.");
         } catch (error) { message(error.message, true); }
+        finally { pendingAnswerSaves.delete(savePromise); }
       });
       label.append(input, document.createTextNode(`${letter}. ${text}`));
       fieldset.append(label);
@@ -81,10 +177,11 @@ function renderQuestions(attempt) {
     card.append(fieldset);
     root.append(card);
   }
-  for (const problem of attempt.coding_problems) {
+  for (const [problemIndex, problem] of attempt.coding_problems.entries()) {
     const card = document.createElement("article");
-    card.className = "question-card panel";
-    addText(card, "h3", `${problem.position + 1}. ${problem.title}`);
+    card.className = "question-card panel exam-question-card coding-card";
+    card.id = `question-${attempt.questions.length + problemIndex}`;
+    addText(card, "h2", problem.title);
     addText(card, "span", `${problem.difficulty} · ${problem.topic}`, "badge");
     addText(card, "p", problem.statement);
     const code = document.createElement("textarea");
@@ -134,11 +231,52 @@ function renderQuestions(attempt) {
     }
     root.append(card);
   }
+
+  function updateCurrentQuestion() {
+    const cards = [...root.querySelectorAll(".exam-question-card")];
+    const current = attempt.questions[activeQuestionIndex];
+    const currentSection = current ? questionSection(current) : codingSectionName;
+    const groupIndex = sections.indexOf(currentSection);
+    const isCoding = !current;
+    const sectionQuestions = isCoding
+      ? attempt.coding_problems.length
+      : attempt.questions.filter((item) => questionSection(item) === currentSection).length;
+    const questionInSection = isCoding
+      ? activeQuestionIndex - attempt.questions.length + 1
+      : attempt.questions.slice(0, activeQuestionIndex).filter((item) => questionSection(item) === currentSection).length + 1;
+    const answeredCount = attempt.questions.filter((item) => item.chosen).length;
+    $("question-progress").textContent = `Section ${groupIndex + 1} of ${sections.length} · Question ${questionInSection} of ${sectionQuestions}`;
+    $("question-position").textContent = `${activeQuestionIndex + 1} of ${cards.length} · ${answeredCount} of ${attempt.questions.length} answered`;
+    cards.forEach((card, index) => card.classList.toggle("is-current", index === activeQuestionIndex));
+    [...tabs.children].forEach((button, index) => button.classList.toggle("active", sections[index] === currentSection));
+    [...palette.children].forEach((button, index) => {
+      button.classList.toggle("current", index === activeQuestionIndex);
+      button.classList.toggle("answered", Boolean(attempt.questions[index]?.chosen));
+      if (index === activeQuestionIndex) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+    });
+    $("previous-question").disabled = activeQuestionIndex === 0;
+    $("next-question").disabled = activeQuestionIndex >= cards.length - 1;
+  }
+
+  $("previous-question").onclick = () => {
+    if (activeQuestionIndex > 0) {
+      activeQuestionIndex -= 1;
+      updateCurrentQuestion();
+    }
+  };
+  $("next-question").onclick = () => {
+    if (activeQuestionIndex < root.querySelectorAll(".exam-question-card").length - 1) {
+      activeQuestionIndex += 1;
+      updateCurrentQuestion();
+    }
+  };
+  updateCurrentQuestion();
 }
 
 function showAttempt(attempt) {
   activeAttempt = attempt;
-  $("exam-list").classList.add("hidden");
+  $("exam-list")?.classList.add("hidden");
   $("attempt-panel").classList.remove("hidden");
   $("exam-title").textContent = attempt.title;
   if (attempt.status === "in_progress") {
@@ -165,8 +303,15 @@ async function submitExam(auto = false) {
   if (!activeAttempt || submitting) return;
   if (!auto && !confirm("Submit your answers now? You cannot change them afterward.")) return;
   submitting = true;
-  clearInterval(timerHandle);
   try {
+    const pending = [...pendingAnswerSaves];
+    if (pending.length) {
+      const saves = await Promise.allSettled(pending);
+      if (saves.some((save) => save.status === "rejected")) {
+        throw new Error("An answer is still saving. Check your connection and submit again.");
+      }
+    }
+    clearInterval(timerHandle);
     const result = await api(`/phase2/attempts/${activeAttempt.id}/submit`, { method: "POST", body: "{}" });
     message(`${auto ? "Time ended. " : ""}Submitted: ${result.correct_answers} of ${result.total_questions} MCQs correct.`);
     await showReview(activeAttempt.id);
@@ -193,10 +338,11 @@ $("submit-exam")?.addEventListener("click", () => submitExam());
 
 (async () => {
   try {
-    await api("/auth/me");
+    const identity = await api("/auth/me");
+    window.VTUCompass?.injectNav("exams", identity);
     const attemptId = new URLSearchParams(location.search).get("attempt");
     if (attemptId) showAttempt(await api(`/phase2/attempts/${attemptId}`));
-    else await loadExams();
+    else window.location.replace("/static/exams.html");
   } catch (error) {
     message(error.message, true);
     if (error.message.includes("sign in")) addText($("exam-list"), "p", "Return to the home page and sign in to see exams.");

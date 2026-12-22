@@ -13,7 +13,7 @@ import yaml
 from app.config import INDUSTRY_FALLBACK, PROJECT_ROOT
 from app.llm import LocalModelError, chat
 from app.phase1.retrieval import retrieve_notes, retrieve_syllabus, retrieve_trend
-from app.phase1.answer_v2 import compare_entities, make_sub_queries, select_mode
+from app.phase1.answer_v2 import compare_entities, has_topic_evidence, make_sub_queries, select_mode
 
 RELEVANCE_THRESHOLD = 0.55
 ANSWER_V2 = os.environ.get("ANSWER_V2", "0").strip().casefold() in {"1", "true", "yes", "on"}
@@ -50,60 +50,43 @@ def _as_dict(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _topic_from_query(query: str) -> str:
+    """Prepare a short search/title phrase without asking a model to rewrite it."""
+    topic = re.sub(r"\b(?:for|in)\s+(?:2|5|10)\s*[- ]?\s*marks?\b", "", query, flags=re.I)
+    topic = MODULE_PATTERN.sub("", topic)
+    topic = re.sub(
+        r"^\s*(?:please\s+)?(?:define|what\s+is|what\s+are|explain|describe|discuss|compare|"
+        r"difference\s+between|differentiate|how\s+(?:does|do|are|is|can)|why\s+(?:does|do|are|is))\s+",
+        "",
+        topic,
+        flags=re.I,
+    )
+    return re.sub(r"\s+", " ", topic).strip(" \t\r\n.,:;?!") or query
+
+
 def planner(state: dict[str, Any]) -> dict[str, Any]:
     query = str(state.get("query", "")).strip()
     answer_v2 = bool(state.get("answer_v2", ANSWER_V2))
     subjects = _known_subjects()
-    system_prompt = (
-        "Classify the student's request for a local VTU study assistant. "
-        "Return JSON with in_scope (boolean), subject (exactly one allowed name or null), "
-        "module (integer 1-5 only if the student explicitly names a module/unit, otherwise null), "
-        "topic (short string), rewritten_query (focused search query), and needs_industry (boolean). "
-        "Greetings, unrelated requests, and non-academic requests are out of scope. "
-        "Do not invent subjects or syllabus facts."
+    query_folded = query.casefold()
+    subject = next(
+        (name for name in sorted(subjects, key=len, reverse=True) if name.casefold() in query_folded),
+        None,
     )
-    if answer_v2:
-        system_prompt += (
-            " Also return mode (short, explain, exam, or compare), marks (2, 5, 10, or null), "
-            "entities (up to two compared terms), and sub_queries (up to three short retrieval queries). "
-            "Do not include facts in retrieval queries. For comparison questions, make one query for each term "
-            "and one for their differences."
-        )
-    result = chat(
-        [
-            {
-                "role": "system",
-                "content": system_prompt,
-            },
-            {
-                "role": "user",
-                "content": json.dumps({"query": query, "allowed_subjects": subjects}, ensure_ascii=False),
-            },
-        ],
-        json_mode=True,
-    )
-    plan = _as_dict(result)
-    if "error" in plan:
-        raise LocalModelError("The local model did not return a usable study plan. Try again.")
-    subject = plan.get("subject")
-    if subject not in subjects:
-        subject = None
     explicit_module = MODULE_PATTERN.search(query)
     module = int(explicit_module.group(1)) if explicit_module else None
-    rewritten = plan.get("rewritten_query")
-    if not isinstance(rewritten, str) or not rewritten.strip():
-        rewritten = query
-    topic = plan.get("topic")
-    if not isinstance(topic, str) or not topic.strip():
-        topic = query
+    rewritten = query
+    topic = _topic_from_query(query)
     planned = {
-            "in_scope": bool(plan.get("in_scope")),
-            "subject": subject,
-            "code": _course_code(subject),
-            "module": module,
-            "topic": topic.strip(),
-            "rewritten_query": rewritten.strip(),
-            "needs_industry": bool(plan.get("needs_industry", True)),
+        # Scope is confirmed by note evidence after retrieval. Short syllabus
+        # definitions must not be refused by a separate model classifier.
+        "in_scope": bool(query),
+        "subject": subject,
+        "code": _course_code(subject),
+        "module": module,
+        "topic": topic,
+        "rewritten_query": rewritten,
+        "needs_industry": True,
     }
     result_state: dict[str, Any] = {"plan": planned, "answer_v2": answer_v2}
     if answer_v2:
@@ -111,16 +94,16 @@ def planner(state: dict[str, Any]) -> dict[str, Any]:
             query,
             requested_mode=state.get("requested_mode"),
             requested_marks=state.get("requested_marks"),
-            planner_mode=plan.get("mode"),
-            planner_marks=plan.get("marks"),
         )
-        entities = compare_entities(query, plan.get("entities")) if mode == "compare" else []
+        entities = compare_entities(query) if mode == "compare" else []
+        if mode == "compare" and entities:
+            planned["topic"] = " vs ".join(entities)
         sub_queries = make_sub_queries(
             mode=mode,
-            topic=topic.strip(),
-            rewritten_query=rewritten.strip(),
+            topic=planned["topic"],
+            rewritten_query=rewritten,
+            marks=marks,
             entities=entities,
-            planner_queries=plan.get("sub_queries"),
         )
         planned.update({"mode": mode, "marks": marks, "entities": entities, "sub_queries": sub_queries})
     return result_state
@@ -173,7 +156,10 @@ def retrieve(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def dispatch(state: dict[str, Any]) -> dict[str, Any]:
-    return {"can_answer": bool(state.get("eng_chunks"))}
+    chunks = state.get("eng_chunks", [])
+    if state.get("answer_v2") and chunks and not has_topic_evidence(str(state.get("query", "")), chunks):
+        return {"can_answer": False, "scope_evidence": False}
+    return {"can_answer": bool(chunks), "scope_evidence": bool(chunks)}
 
 
 def engineering(state: dict[str, Any]) -> dict[str, Any]:
@@ -202,6 +188,9 @@ def engineering(state: dict[str, Any]) -> dict[str, Any]:
                     "Answer only from the supplied local document chunks. Return JSON with not_found, "
                     "bullets (each has text and a chunks array of supporting ids), exam_tips, and key_terms. "
                     "Every factual bullet must cite one or more supplied chunk ids. Do not use model memory. "
+                    "For a normal concept question, give a direct definition and about four concise factual bullets "
+                    "when the retrieved notes support them. Do not stop after one bullet if more are supported. "
+                    "Use fewer points when the notes provide less evidence; never add filler or outside facts. "
                     "If the context is insufficient, set not_found=true and return no bullets. "
                     "Do not repeat these claims, which failed support review: "
                     + json.dumps(previous, ensure_ascii=False)
@@ -278,6 +267,7 @@ def industry_extra(query: str, topic: str) -> dict[str, Any]:
         ],
         temperature=0.2,
         json_mode=True,
+        num_predict=400,
     )
     result = _as_dict(response)
     raw_bullets = result.get("bullets", [])
@@ -296,25 +286,76 @@ def industry_extra(query: str, topic: str) -> dict[str, Any]:
     }
 
 
+def _clean_industry_text(value: str) -> str:
+    value = re.sub(r"(?m)^\s*#{1,6}\s+.*$", " ", value)
+    value = re.sub(r"^\[[^\]]*\|\s*What it is in industry[^\]]*\]\s*", "", value, flags=re.I)
+    value = re.sub(r"\[([^\]]+)\]\(https?://[^)]+\)", r"\1", value)
+    value = re.sub(r"\[\[\s*\d+\s*\]\]", "", value)
+    value = re.sub(r"(?im)^\s*[-*•]\s*", "", value)
+    value = re.sub(r"\s+", " ", value)
+    return re.sub(r"[*_`]+", "", value).strip()
+
+
+def _industry_note_sentences(chunks: list[dict[str, Any]]) -> tuple[list[dict[str, str]], dict[str, dict[str, Any]]]:
+    candidates: list[dict[str, str]] = []
+    by_id: dict[str, dict[str, Any]] = {}
+    seen: set[str] = set()
+    for index, chunk in enumerate(chunks, start=1):
+        chunk_id = f"t{index}"
+        by_id[chunk_id] = chunk
+        raw = re.sub(r"(?im)^\s*##\s+Sources(?:\s+\(URLs\))?\s*$[\s\S]*", "", str(chunk.get("document", "")))
+        abbreviation_mark = "\ue000"
+        raw = re.sub(r"\b(e\.g|i\.e|etc|vs)\.", rf"\1{abbreviation_mark}", raw, flags=re.I)
+        for part in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])|[\r\n]+", raw):
+            sentence = _clean_industry_text(part).replace(abbreviation_mark, ".")
+            if not 28 <= len(sentence) <= 500 or re.search(r"https?://|\bsource\s*:", sentence, re.I):
+                continue
+            normalized = re.sub(r"\W+", " ", sentence.casefold()).strip()
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            candidates.append({"text": sentence, "cites": chunk_id})
+    return candidates, by_id
+
+
 def trend(state: dict[str, Any]) -> dict[str, Any]:
     plan = state["plan"]
     trend_query = f"{plan.get('topic', '')} {plan.get('rewritten_query', '')}".strip()
     try:
-        chunks = retrieve_trend(trend_query, subject=plan.get("subject"), k=3)
+        chunks = retrieve_trend(trend_query, subject=plan.get("subject"), k=5)
         if not chunks and plan.get("subject"):
-            chunks = retrieve_trend(trend_query, k=3)
+            chunks = retrieve_trend(trend_query, k=5)
     except LocalModelError:
         chunks = []
     chunks = [chunk for chunk in chunks if float(chunk.get("distance", 1.0)) <= 0.65]
     if not chunks:
         return {
             "trend_chunks": [],
-            "trend_draft": {"available": False, "mode": "local_notes", "label": "Not stated in the provided sources."},
+            "trend_draft": {
+                "available": False,
+                "mode": "local_notes",
+                "summary": "Not stated in the provided sources.",
+                "bullets": [],
+                "label": "Not stated in the provided sources.",
+            },
+        }
+
+    candidates, chunk_by_id = _industry_note_sentences(chunks)
+    if not candidates:
+        return {
+            "trend_chunks": chunks,
+            "trend_draft": {
+                "available": False,
+                "mode": "local_notes",
+                "summary": "Not stated in the provided sources.",
+                "bullets": [],
+                "label": "Not stated in the provided sources.",
+            },
         }
 
     context = [
-        {"id": c["id"], "file": c["metadata"].get("file"), "topic": c["metadata"].get("topic"), "text": c["document"]}
-        for c in chunks
+        {"id": f"t{index}", "text": str(chunk.get("document", ""))[:2200]}
+        for index, chunk in enumerate(chunks, start=1)
     ]
     try:
         response = chat(
@@ -322,57 +363,68 @@ def trend(state: dict[str, Any]) -> dict[str, Any]:
                 {
                     "role": "system",
                     "content": (
-                        "Write one concise, practical industry connection using only the local trend-note excerpts. "
-                        "Return one JSON object with exactly these fields: available (boolean), summary (string), "
-                        "chunks (array of exact excerpt ID strings). If any excerpt supports a useful real-world "
-                        "connection to the student's question, set available=true, write 2-4 sentences, and cite "
-                        "the supporting excerpt IDs in chunks. Otherwise set available=false, summary to an empty "
-                        "string, and chunks to an empty array. Do not use outside knowledge, add unsupported facts, "
-                        "or require a company case study."
+                        "You format retrieved curated industry notes as clear bullet points. Use ONLY the supplied note chunks. "
+                        "Select up to eight distinct complete sentences that directly relate to the question. Copy each selected "
+                        "sentence exactly from one cited chunk; do not paraphrase, add facts, citations, URLs, or source headings. "
+                        "Return JSON only: {bullets:[{text:string,cites:[chunk_id]}]}. Each bullet must cite its exact chunk id."
                     ),
                 },
                 {
                     "role": "user",
-                    "content": json.dumps(
-                        {"question": state.get("query"), "topic": plan.get("topic"), "notes": context},
-                        ensure_ascii=False,
-                    ),
+                    "content": json.dumps({"question": state.get("query"), "chunks": context}, ensure_ascii=False),
                 },
             ],
-            temperature=0.2,
+            temperature=0.1,
             json_mode=True,
+            num_predict=700,
         )
     except LocalModelError:
-        return {
-            "trend_chunks": chunks,
-            "trend_draft": {"available": False, "mode": "local_notes", "label": "Not stated in the provided sources."},
-        }
-    draft = _as_dict(response)
-    chunk_map = {chunk["id"]: chunk for chunk in chunks}
+        response = {}
 
-    summary = draft.get("summary")
-    refs = draft.get("chunks", draft.get("chunk_ids", []))
-    if isinstance(refs, str):
-        refs = [refs]
-    refs = [ref for ref in refs if isinstance(ref, str) and ref in chunk_map] if isinstance(refs, list) else []
-    if not draft.get("available") or not isinstance(summary, str) or not summary.strip() or not refs:
-        return {
-            "trend_chunks": chunks,
-            "trend_draft": {"available": False, "mode": "local_notes", "label": "Not stated in the provided sources."},
+    candidate_index = {
+        (item["cites"], re.sub(r"\W+", " ", item["text"].casefold()).strip()): item
+        for item in candidates
+    }
+    selected: list[dict[str, str]] = []
+    selected_texts: set[str] = set()
+    if isinstance(response, dict) and isinstance(response.get("bullets"), list):
+        for item in response["bullets"]:
+            if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+                continue
+            cites = item.get("cites")
+            if not isinstance(cites, list):
+                continue
+            text = _clean_industry_text(item["text"])
+            normalized = re.sub(r"\W+", " ", text.casefold()).strip()
+            source_id = next(
+                (cite for cite in cites if isinstance(cite, str) and (cite, normalized) in candidate_index),
+                None,
+            )
+            if source_id is None or normalized in selected_texts:
+                continue
+            selected.append(candidate_index[(source_id, normalized)])
+            selected_texts.add(normalized)
+            if len(selected) >= 8:
+                break
+    if not selected:
+        selected = candidates[:8]
+
+    bullet_items = [
+        {
+            "text": item["text"],
+            "source": str(chunk_by_id[item["cites"]]["metadata"].get("file") or "Curated industry notes"),
         }
+        for item in selected
+    ]
+    summary = "\n".join(item["text"] for item in bullet_items)
     source_files = sorted(
         {
-            str(chunk_map[chunk_id]["metadata"].get("file"))
-            for chunk_id in refs
-            if chunk_map[chunk_id]["metadata"].get("file")
+            str(chunk["metadata"].get("file"))
+            for chunk in chunks
+            if chunk["metadata"].get("file")
         }
     )
-    if not source_files:
-        return {
-            "trend_chunks": chunks,
-            "trend_draft": {"available": False, "mode": "local_notes", "label": "Not stated in the provided sources."},
-        }
-    metadata = [chunk_map[chunk_id]["metadata"] for chunk_id in refs]
+    metadata = [chunk["metadata"] for chunk in chunks]
     topic = next((str(item.get("topic")) for item in metadata if item.get("topic")), plan.get("topic", "industry"))
     source_urls: set[str] = set()
     trend_root = (PROJECT_ROOT / "Data" / "trend").resolve()
@@ -399,7 +451,8 @@ def trend(state: dict[str, Any]) -> dict[str, Any]:
         "trend_draft": {
             "available": True,
             "mode": "local_notes",
-            "summary": summary.strip(),
+            "summary": summary,
+            "bullets": bullet_items,
             "sources": source_files,
             "source_urls": sorted(source_urls),
             "last_reviewed": reviewed[-1] if reviewed else None,
@@ -479,14 +532,25 @@ def validation(state: dict[str, Any]) -> dict[str, Any]:
 
         return agents_v2.validation(state)
     final = state.get("formatted", {})
+    answer_style = state.get("answer_style") or final.get("answer_style") or "strict"
     bullets = final.get("concept", {}).get("bullets", [])
     if not bullets:
-        return {"validation": {"passed": True, "claims": [], "unsupported_ids": []}, "formatted": final, "final": final}
+        return {
+            "validation": {"passed": True, "claims": [], "unsupported_ids": [], "has_general_knowledge": False},
+            "formatted": final,
+            "final": final,
+        }
 
     chunk_map = {chunk["id"]: chunk for chunk in state.get("eng_chunks", [])}
     draft_bullets = state.get("eng_draft", {}).get("bullets", [])
     claims = []
+    verdict_by_id: dict[int, str] = {}
     for index, bullet in enumerate(bullets, start=1):
+        citations = bullet.get("citations", [])
+        source = bullet.get("source", "notes" if citations else "general")
+        if answer_style == "enriched" and (source == "general" or not citations):
+            verdict_by_id[index] = "supported"
+            continue
         supporting = []
         draft_bullet = draft_bullets[index - 1] if index <= len(draft_bullets) else {}
         for chunk_id in draft_bullet.get("chunks", []):
@@ -496,36 +560,56 @@ def validation(state: dict[str, Any]) -> dict[str, Any]:
                 supporting.append(
                     {"file": meta.get("file"), "page": meta.get("page"), "text": chunk["document"]}
                 )
-        claims.append({"id": index, "claim": bullet["text"], "citations": bullet["citations"], "context": supporting[:8]})
-    checked = chat(
-        [
-            {
-                "role": "system",
-                "content": (
-                    "Check whether each claim is supported by its supplied cited excerpts. Return JSON: "
-                    "{claims:[{id: integer, verdict: supported|partial|unsupported}]}. Do not use outside knowledge. "
-                    "Only use supported when the context directly entails the claim."
-                ),
-            },
-            {"role": "user", "content": json.dumps({"claims": claims}, ensure_ascii=False)},
-        ],
-        temperature=0,
-        json_mode=True,
+        claims.append({"id": index, "claim": bullet["text"], "citations": citations, "context": supporting[:8]})
+    if claims:
+        checked = chat(
+            [
+                {
+                    "role": "system",
+                    "content": (
+                        "Check whether each claim is supported by its supplied cited excerpts. Return JSON: "
+                        "{claims:[{id: integer, verdict: supported|partial|unsupported}]}. Do not use outside knowledge. "
+                        "Judge meaning rather than exact wording and return one verdict for every claim id. "
+                        "Only use supported when the context directly entails the claim."
+                    ),
+                },
+                {"role": "user", "content": json.dumps({"claims": claims}, ensure_ascii=False)},
+            ],
+            temperature=0,
+            json_mode=True,
+        )
+        result = _as_dict(checked)
+        for item in result.get("claims", []) if isinstance(result.get("claims"), list) else []:
+            if isinstance(item, dict) and item.get("verdict") in {"supported", "partial", "unsupported"}:
+                verdict_by_id[item.get("id")] = item.get("verdict")
+    unsupported = [
+        index
+        for index in range(1, len(bullets) + 1)
+        if verdict_by_id.get(index) in {"partial", "unsupported"}
+    ]
+    unverified = [
+        index
+        for index in range(1, len(bullets) + 1)
+        if index not in verdict_by_id
+    ]
+    has_general_knowledge = any(
+        bullet.get("source") == "general" or not bullet.get("citations")
+        for bullet in bullets
     )
-    result = _as_dict(checked)
-    verdict_by_id = {
-        item.get("id"): item.get("verdict")
-        for item in result.get("claims", [])
-        if isinstance(item, dict) and item.get("verdict") in {"supported", "partial", "unsupported"}
-    } if isinstance(result.get("claims", []), list) else {}
-    unsupported = [index for index in range(1, len(bullets) + 1) if verdict_by_id.get(index) != "supported"]
     validation_result = {
-        "passed": not unsupported,
-        "claims": [{"id": index, "verdict": verdict_by_id.get(index, "unsupported")} for index in range(1, len(bullets) + 1)],
+        "passed": not unsupported and not unverified,
+        "claims": [
+            {"id": index, "verdict": verdict_by_id.get(index, "unverified")}
+            for index in range(1, len(bullets) + 1)
+        ],
         "unsupported_ids": unsupported,
+        "unverified_ids": unverified,
+        "has_general_knowledge": has_general_knowledge,
     }
     retries = int(state.get("retries", 0))
     updated = dict(final)
+    updated["has_general_knowledge"] = has_general_knowledge
+    updated["answer_style"] = answer_style
     if unsupported and retries >= 2:
         updated["concept"]["bullets"] = [bullet for index, bullet in enumerate(bullets, start=1) if index not in unsupported]
         updated["validation"] = {
@@ -541,10 +625,12 @@ def validation(state: dict[str, Any]) -> dict[str, Any]:
         chunk_count = len(state.get("eng_chunks", []))
         if chunk_count < 3:
             updated["confidence"] = "low"
-        elif not unsupported and best_distance < 0.35:
+        elif not unsupported and not unverified and best_distance < 0.35:
             updated["confidence"] = "high"
         else:
             updated["confidence"] = "medium"
+        if unverified:
+            updated["message"] = "Some claims could not be fully verified against the cited notes."
     return {"validation": validation_result, "unsupported_claims": [claims[i - 1]["claim"] for i in unsupported], "formatted": updated, "final": updated}
 
 

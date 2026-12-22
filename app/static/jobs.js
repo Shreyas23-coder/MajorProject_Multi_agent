@@ -9,6 +9,17 @@ function add(tag, text, parent, className = "") {
   return node;
 }
 
+function addSkillTags(parent, skills, emptyText, label, tone, prefix) {
+  const group = document.createElement("div");
+  group.className = "job-tags";
+  group.setAttribute("aria-label", label);
+  const values = Array.isArray(skills) && skills.length ? skills : [emptyText];
+  for (const value of values) {
+    add("span", `${skills?.length ? prefix : ""}${value}`, group, `skill-chip ${skills?.length ? tone : "neutral"}`);
+  }
+  parent.append(group);
+}
+
 document.getElementById("find-jobs").addEventListener("click", async () => {
   jobsMessage.textContent = "Searching…";
   jobsRoot.replaceChildren();
@@ -17,17 +28,20 @@ document.getElementById("find-jobs").addEventListener("click", async () => {
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.detail || `Request failed (${response.status})`);
     jobsMessage.textContent = body.banner || `${body.jobs.length} matching jobs · ${body.cache_hits} cached searches`;
+    jobsMessage.classList.toggle("sample-banner", Boolean(body.sample_data));
+    if (body.attribution) document.getElementById("attribution").textContent = body.attribution;
     for (const job of body.jobs) {
       const card = document.createElement("article");
-      card.className = "panel question-card";
-      add("h2", job.title, card);
-      add("p", `${job.company || "Company not listed"} · ${job.location || "Location not listed"}`, card);
-      add("p", `${job.fit}% fit · ${job.role_guess} · ${job.group}`, card, "badge");
-      add("p", `Strengths: ${job.matched_skills.join(", ") || "None identified"}`, card);
-      add("p", `Skills to build: ${job.missing_skills.join(", ") || "None identified"}`, card);
-      add("p", job.snippet, card);
+      card.className = "panel question-card job-card";
+      if (job.sample_data) add("span", "SAMPLE · NOT LIVE", card, "badge sample-label");
+      add("h2", job.title, card, "job-title");
+      add("p", `${job.company || "Company not listed"} · ${job.location || "Location not listed"}`, card, "job-company");
+      add("p", job.fit === null ? "Not yet assessed" : `${job.fit}% fit`, card, `badge job-fit ${job.fit === null ? "unscored" : "scored"}`);
+      addSkillTags(card, job.matched_skills, "No scored strengths yet", "Strengths", "positive", "✓ ");
+      addSkillTags(card, job.missing_skills, "No scored gaps yet", "Skills to build", "negative", "− ");
+      add("p", job.snippet, card, "job-details");
       if (job.url) {
-        const link = add("a", "View job on Adzuna", card);
+        const link = add("a", job.sample_data ? "Sample listing" : "View job on Adzuna", card);
         link.href = job.url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";

@@ -2,18 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Recruiter matching · VTU Learning and Career Hub</title>
-  <link rel="stylesheet" href="/static/style.css"><script src="/static/recruiter.js" defer></script>
+  <title>Recruiter view · VTU Compass</title>
+  <link rel="stylesheet" href="/static/style.css?v=part1-20261106e">
+  <script src="/static/app.js?v=vc-20261016c" defer></script>
+  <script src="/static/recruiter.js?v=ui-20261016h" defer></script>
 </head>
-<body>
-  <header class="topbar"><a class="brand" href="/">VTU Learning and Career Hub</a><nav><a href="/">Home</a></nav></header>
-  <main class="shell"><p class="eyebrow">Recruiter workspace</p><h1>Find opted-in candidates</h1>
-    <form id="recruiter-form" class="panel form-card">
-      <label>Job title<input name="title" maxlength="200"></label>
-      <label>Job description<textarea name="description" rows="14" minlength="30" maxlength="30000" required></textarea></label>
-      <button class="button" type="submit">Rank candidates</button>
+<body class="vc-page vc-recruiter-page page-recruiter">
+  <div id="nav-root"></div>
+  <main class="vc-shell">
+    <section class="vc-page-heading"><div><p class="vc-eyebrow"><span></span> Recruiter workspace</p><h1>Find opted-in candidates.</h1><p class="vc-subtitle">Only students who choose recruiter visibility are included.</p></div></section>
+    <form id="recruiter-form" class="vc-card question-composer">
+      <label>Job title<input name="title" maxlength="200" placeholder="Graduate Software Engineer"></label>
+      <label>Job description<textarea name="description" rows="12" minlength="30" maxlength="30000" placeholder="Paste the job description or candidate requirements here…" required></textarea></label>
+      <button class="button" type="submit">Find candidates&nbsp; →</button>
     </form>
-    <p id="message" class="message" role="status" aria-live="polite"></p><div id="candidates"></div>
+    <p id="message" class="message" role="status" aria-live="polite"></p><div id="candidates" class="job-grid"></div>
   </main>
+  <footer class="vc-footer"><span class="vc-footer-brand">VTU Compass</span><span>Candidate ranking uses assessment data only for students who have opted in.</span></footer>
 </body>
 </html>

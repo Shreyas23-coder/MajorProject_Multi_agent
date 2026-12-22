@@ -81,6 +81,21 @@ def build_profile(connection: Any, user_id: int) -> dict[str, Any]:
             {"score": None, "n": 0, "confidence": "none", "level": "not enough data"},
         )
 
+    # Seeded exhibition profiles have stored deterministic scores without a
+    # real attempt history. Prefer computed results whenever an attempt exists.
+    stored_scores = connection.execute(
+        "SELECT skill, score, n, confidence, level FROM skill_scores WHERE user_id = ?",
+        (user_id,),
+    ).fetchall()
+    for row in stored_scores:
+        if row["skill"] in skill_data and skill_data[row["skill"]]["score"] is None and row["score"] is not None:
+            skill_data[row["skill"]] = {
+                "score": row["score"],
+                "n": row["n"],
+                "confidence": row["confidence"],
+                "level": row["level"],
+            }
+
     student = connection.execute(
         "SELECT semester, recruiter_visible FROM students WHERE user_id = ?", (user_id,)
     ).fetchone()

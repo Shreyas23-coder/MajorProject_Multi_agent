@@ -2,19 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Analyze a job description · VTU Learning and Career Hub</title>
-  <link rel="stylesheet" href="/static/style.css"><script src="/static/jd.js" defer></script>
+  <title>Job description match · VTU Compass</title>
+  <link rel="stylesheet" href="/static/style.css?v=part1-20261106e">
+  <script src="/static/app.js?v=vc-20261016c" defer></script>
+  <script src="/static/jd.js?v=vc-jd-20261026b" defer></script>
 </head>
-<body>
-  <header class="topbar"><a class="brand" href="/">VTU Learning and Career Hub</a><nav><a href="/static/jobs.html">Recommended jobs</a><a href="/static/profile.html">My profile</a></nav></header>
-  <main class="shell"><p class="eyebrow">Phase 2</p><h1>Paste a job description</h1>
-    <form id="jd-form" class="panel form-card">
-      <label>Job title (optional)<input name="title" maxlength="200"></label>
-      <label>Job description<textarea name="description" rows="14" minlength="30" maxlength="30000" required></textarea></label>
-      <button class="button" type="submit">Analyze fit</button>
+<body class="vc-page vc-jd-page page-jd">
+  <div id="nav-root"></div>
+  <main class="vc-shell">
+    <section class="vc-page-heading"><div><p class="vc-eyebrow"><span></span> Job description match</p><h1>See how you match.</h1><p class="vc-subtitle">A clearer next step, with a roadmap that fits you.</p></div></section>
+    <form id="jd-form" class="vc-card question-composer">
+      <details class="optional-title"><summary>Add a job title (optional)</summary><label>Job description title<input name="title" maxlength="200" placeholder="Associate Software Engineer"></label></details>
+      <label class="jd-description-label"><span><svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.8h8l4 4V20a.8.8 0 0 1-.8.8H6a.8.8 0 0 1-.8-.8V4.6A.8.8 0 0 1 6 3.8Z"/><path d="M14 4v4h4M8 12h8M8 15.5h8"/></svg>Job description</span><textarea name="description" rows="9" minlength="30" maxlength="30000" placeholder="Paste the job description here…" required></textarea></label>
+      <div class="toolbar"><small>Analyzed locally against your assessment profile.</small><button class="button" type="submit">Analyze match&nbsp; →</button></div>
     </form>
     <p id="message" class="message" role="status" aria-live="polite"></p>
-    <section id="result" class="panel hidden"></section>
+    <section id="result" class="panel hidden" aria-live="polite"></section>
   </main>
+  <footer class="vc-footer"><span class="vc-footer-brand">VTU Compass</span><span>Fit is calculated from tracked skills and assessment results.</span></footer>
 </body>
 </html>

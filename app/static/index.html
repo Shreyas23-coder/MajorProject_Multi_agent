@@ -3,45 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VTU Learning and Career Hub</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <meta name="theme-color" content="#f4f8ff">
+  <title>Dashboard · VTU Compass</title>
+  <link rel="stylesheet" href="/static/style.css?v=part1-20261106e">
+  <script src="/static/app.js?v=vc-20261016c" defer></script>
+  <script src="/static/js/demo-data.js?v=vc-20261016a" defer></script>
+  <script src="/static/js/dashboard.js?v=vc-20261016a" defer></script>
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/">VTU Learning and Career Hub</a>
-    <nav><a href="/static/ask.html">Study assistant</a><a href="/static/assessment.html">Assessments</a><a href="/static/profile.html">My profile</a><a href="/static/jobs.html">Jobs</a><a href="/static/paste_jd.html">Paste a JD</a><a href="/static/recruiter.html">Recruiter</a><button id="logout" class="quiet hidden">Sign out</button></nav>
-  </header>
-  <main class="shell">
-    <section class="hero">
-      <p class="eyebrow">Local study and career workspace</p>
-      <h1>Build knowledge. See your next step.</h1>
-      <p>Assessment scores are calculated by the app. Your notes and profiles stay in the local SQLite database.</p>
+<body class="vc-page vc-dashboard-page">
+  <div id="nav-root"></div>
+  <main class="vc-shell">
+    <section class="vc-page-heading vc-dashboard-heading">
+      <div>
+        <p class="vc-eyebrow"><span></span> Dashboard</p>
+        <h1 id="welcome-title">Welcome back</h1>
+        <p id="welcome-meta" class="vc-subtitle">Your learning and career journey, in one place.</p>
+      </div>
+      <div class="vc-overall-wrap">
+        <div id="overall-ring"></div>
+        <span>Overall</span>
+      </div>
     </section>
-    <section id="signed-in" class="panel hidden">
-      <h2 id="welcome">Welcome</h2>
-      <p>Ask questions from your local notes, then explore assessments and career tools.</p>
-      <div class="actions"><a class="button" href="/static/ask.html">Ask from my notes</a><a class="button secondary" href="/static/assessment.html">Open assessments</a><a class="button secondary" href="/static/profile.html">View skill profile</a></div>
+
+    <section class="vc-dashboard-grid" aria-label="Your learning dashboard">
+      <article class="vc-card vc-card-featured vc-ask-card vc-reveal">
+        <div class="vc-card-heading">
+          <span class="vc-icon-tile"><span id="ask-icon"></span></span>
+          <div>
+            <h2>Ask your notes</h2>
+            <p>Get answers cited from your own notes, with industry context and exam tips.</p>
+          </div>
+        </div>
+        <form id="dashboard-ask" class="vc-inline-ask">
+          <label class="vc-visually-hidden" for="dashboard-question">Ask a question about your notes</label>
+          <input id="dashboard-question" name="question" maxlength="2000" placeholder="e.g. Explain the three-way handshake in TCP" required>
+          <button class="vc-button vc-button-primary" type="submit">Ask <span class="vc-arrow-chip"></span></button>
+        </form>
+      </article>
+
+      <article class="vc-card vc-recommended-card vc-reveal">
+        <div class="vc-card-kicker-row">
+          <p class="vc-card-kicker">Recommended job</p>
+          <div id="recommended-ring"></div>
+        </div>
+        <div id="recommended-job-content"></div>
+      </article>
+
+      <article class="vc-card vc-radar-card vc-reveal">
+        <div class="vc-card-title-row">
+          <p class="vc-card-kicker"><span class="vc-small-icon" id="radar-icon"></span> Skill radar</p>
+          <a class="vc-text-link" href="/static/profile.html">View profile</a>
+        </div>
+        <div id="dashboard-radar" class="vc-radar-compact"></div>
+      </article>
+
+      <article class="vc-card vc-weak-card vc-reveal">
+        <p class="vc-card-kicker"><span class="vc-small-icon" id="weak-icon"></span> Weak topics</p>
+        <div id="weak-topics-list" class="vc-topic-list"></div>
+      </article>
+
+      <article class="vc-card vc-upcoming-card vc-reveal">
+        <p class="vc-card-kicker"><span class="vc-small-icon" id="exam-icon"></span> Upcoming exam</p>
+        <div id="upcoming-exam"></div>
+      </article>
     </section>
-    <section id="auth-panel" class="auth-grid">
-      <form id="login-form" class="panel form-card">
-        <h2>Sign in</h2>
-        <label>Email or USN<input name="identifier" autocomplete="username" required></label>
-        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="button" type="submit">Sign in</button>
-      </form>
-      <form id="register-form" class="panel form-card">
-        <h2>Create student account</h2>
-        <label>Name<input name="name" autocomplete="name" maxlength="120" required></label>
-        <label>Email (optional)<input name="email" type="email" autocomplete="email"></label>
-        <label>USN (optional)<input name="usn" autocomplete="username" maxlength="40"></label>
-        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
-        <button class="button" type="submit">Create account</button>
-        <small>Provide an email address or USN. Passwords are stored as bcrypt hashes.</small>
-      </form>
-    </section>
-    <p id="message" class="message" role="status" aria-live="polite"></p>
+    <footer class="vc-footer"><span class="vc-footer-brand">VTU Compass</span><span>Made for the curious mind, one step at a time.</span></footer>
   </main>
-  <footer>Prototype for local use. Sign-in sessions are signed by this app.</footer>
 </body>
 </html>

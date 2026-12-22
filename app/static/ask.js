@@ -1,6 +1,21 @@
 const byId = (id) => document.getElementById(id);
 let currentQuestion = "";
 
+(async () => {
+  const ui = window.VTUCompass;
+  if (!ui) return;
+  const identity = await ui.api("/auth/me");
+  if (!identity.ok) {
+    window.location.replace("/static/login.html");
+    return;
+  }
+  if (identity.data.role === "recruiter") {
+    window.location.replace("/static/recruiter.html");
+    return;
+  }
+  ui.injectNav("ask", identity.data);
+})();
+
 function addText(parent, tag, text, className = "") {
   const node = document.createElement(tag);
   node.textContent = text || "";
@@ -19,14 +34,55 @@ function citationLabels(answer, ids) {
   return [...new Set((ids || []).map((id) => chunks.get(id)).filter(Boolean))];
 }
 
+function industrySummaryBullets(value) {
+  let text = String(value || "")
+    .replace(/\[[^\]]*\|\s*What it is in industry[^\]]*\]\s*/gi, "")
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/[^)]+)\)/gi, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/(^|\s)[*_]([^*_]+)[*_](?=\s|$)/g, "$1$2")
+    .replace(/\s+/g, " ")
+    .trim();
+  const abbreviationMark = "\uE000";
+  text = text.replace(/\b(e\.g|i\.e|etc|vs)\./gi, `$1${abbreviationMark}`);
+  text = text.replace(/([.!?])\s+(?=[A-Z0-9["'])/g, "$1\n");
+  text = text.replaceAll(abbreviationMark, ".");
+  return text.split(/\n+/).map((part) => part.trim().replace(/^[-*#\s]+/, "")).filter(Boolean);
+}
+
+function appendIndustrySummary(root, value) {
+  const bullets = industrySummaryBullets(value);
+  if (!bullets.length) return;
+  const list = document.createElement("ul");
+  list.className = "industry-summary-list";
+  bullets.forEach((bullet) => addText(list, "li", bullet));
+  root.append(list);
+}
+
+function appendIndustryBullets(root, bullets) {
+  const items = (bullets || [])
+    .map((item) => (typeof item === "string" ? item : item?.text))
+    .filter((text) => typeof text === "string" && text.trim());
+  if (!items.length) return;
+  const list = document.createElement("ul");
+  list.className = "industry-summary-list";
+  items.forEach((text) => addText(list, "li", text));
+  root.append(list);
+}
+
 function renderStructuredAnswer(root, answer) {
   const structured = answer.answer;
   if (!structured || !Array.isArray(structured.sections)) return false;
 
+  const isEnriched = answer.answer_style === "enriched" || Boolean(answer.has_general_knowledge);
+  const allCitationIds = [];
+
   if (structured.summary) {
     addText(root, "p", structured.summary, "answer-summary");
-    const citations = citationLabels(answer, structured.summary_cites);
-    if (citations.length) addText(root, "small", `Source: ${citations.join("; ")}`);
+    if (Array.isArray(structured.summary_cites)) {
+      allCitationIds.push(...structured.summary_cites);
+    }
   }
 
   for (const section of structured.sections) {
@@ -45,9 +101,8 @@ function renderStructuredAnswer(root, answer) {
       section.rows.forEach((row) => {
         const tableRow = document.createElement("tr");
         (row.cells || []).forEach((value) => addText(tableRow, "td", value));
-        const citations = citationLabels(answer, row.cites);
-        if (citations.length && tableRow.cells.length) {
-          addText(tableRow.cells[0], "small", `Source: ${citations.join("; ")}`);
+        if (Array.isArray(row.cites)) {
+          allCitationIds.push(...row.cites);
         }
         body.append(tableRow);
       });
@@ -58,13 +113,26 @@ function renderStructuredAnswer(root, answer) {
       (section.items || []).forEach((item) => {
         const line = document.createElement("li");
         addText(line, "span", item.text || "");
-        const citations = citationLabels(answer, item.cites);
-        if (citations.length) addText(line, "small", `Source: ${citations.join("; ")}`);
+        if (Array.isArray(item.cites)) {
+          allCitationIds.push(...item.cites);
+        }
         list.append(line);
       });
       if (list.childElementCount) root.append(list);
     }
   }
+
+  const uniqueCitations = citationLabels(answer, allCitationIds);
+  if (uniqueCitations.length) {
+    const sourcesSection = document.createElement("div");
+    sourcesSection.className = "answer-sources";
+    addText(sourcesSection, "h4", "References / Cited Notes");
+    const sourcesList = document.createElement("ul");
+    uniqueCitations.forEach((label) => addText(sourcesList, "li", label));
+    sourcesSection.append(sourcesList);
+    root.append(sourcesSection);
+  }
+
   return true;
 }
 
@@ -72,7 +140,12 @@ function renderAnswer(answer) {
   const root = byId("answer");
   root.replaceChildren();
   root.classList.remove("hidden");
-  if (answer.message) addText(root, "p", answer.message, "message");
+
+  const isEnriched = answer.answer_style === "enriched" || Boolean(answer.has_general_knowledge);
+
+  if (answer.message && !answer.answer?.sections?.length) {
+    addText(root, "p", answer.message, "message");
+  }
 
   if (answer.mode) {
     const label = answer.marks ? `${answer.mode} · ${answer.marks} marks` : answer.mode;
@@ -80,62 +153,92 @@ function renderAnswer(answer) {
   }
 
   const concept = answer.concept || {};
-  addText(root, "h2", concept.title || "Concept");
-  const hasStructuredAnswer = renderStructuredAnswer(root, answer);
+  const conceptCard = document.createElement("section");
+  conceptCard.className = "answer-section";
+  const conceptHeading = addText(conceptCard, "h2", `Concept · ${concept.title || "Syllabus-aligned"}`);
+  conceptHeading.dataset.step = "01";
+  const hasStructuredAnswer = renderStructuredAnswer(conceptCard, answer);
   if (!hasStructuredAnswer && concept.bullets?.length) {
     const list = document.createElement("ul");
+    const allBulletCites = [];
     for (const bullet of concept.bullets) {
       const item = document.createElement("li");
       item.textContent = bullet.text;
-      if (bullet.citations?.length) addText(item, "small", `Source: ${bullet.citations.join("; ")}`);
+      if (bullet.citations?.length) {
+        allBulletCites.push(...bullet.citations);
+      }
       list.append(item);
     }
-    root.append(list);
+    conceptCard.append(list);
+    const uniqueBulletCites = [...new Set(allBulletCites.filter(Boolean))];
+    if (uniqueBulletCites.length) {
+      const sourcesSection = document.createElement("div");
+      sourcesSection.className = "answer-sources";
+      addText(sourcesSection, "h4", "References / Cited Notes");
+      const sourcesList = document.createElement("ul");
+      uniqueBulletCites.forEach((label) => addText(sourcesList, "li", label));
+      sourcesSection.append(sourcesList);
+      conceptCard.append(sourcesSection);
+    }
   }
   const examTip = answer.answer?.exam_tip || concept.exam_tip;
   const keyTerms = answer.answer?.key_terms || concept.key_terms;
-  if (examTip) addText(root, "p", `Exam tip: ${examTip}`);
-  if (keyTerms?.length) addText(root, "p", `Key terms: ${keyTerms.join(", ")}`);
+  if (examTip) addText(conceptCard, "p", `How to write this in the exam: ${examTip}`);
+  if (keyTerms?.length) addText(conceptCard, "p", `Key terms: ${keyTerms.join(", ")}`);
   if (answer.answer?.not_covered?.length) {
-    addText(root, "h3", "Not in your retrieved notes");
+    addText(conceptCard, "h3", "Not in your retrieved notes");
     const missing = document.createElement("ul");
     answer.answer.not_covered.forEach((item) => addText(missing, "li", item, "muted"));
-    root.append(missing);
+    conceptCard.append(missing);
   }
+  const conceptHasContent = Boolean(
+    answer.answer?.summary
+      || answer.answer?.sections?.length
+      || concept.bullets?.length
+      || examTip
+      || keyTerms?.length
+      || answer.answer?.not_covered?.length
+  );
 
   const industry = answer.industry || {};
-  addText(root, "h2", "In industry");
+  const industryCard = document.createElement("section");
+  industryCard.className = "answer-section";
+  const industryHeading = addText(industryCard, "h2", "In industry · Curated notes");
+  industryHeading.dataset.step = "02";
   if (!industry.available) {
-    addText(root, "p", industry.label || "Not stated in the provided sources.");
+    addText(industryCard, "p", industry.label || "Not stated in the provided sources.");
   } else if (industry.mode === "model_knowledge") {
-    addText(root, "p", "General Qwen knowledge; this was not supported by your local Trend notes. Verify important or current details.");
-    addText(root, "p", industry.general_context || "");
+    addText(industryCard, "p", "General Qwen knowledge; this was not supported by your local Trend notes. Verify important or current details.");
+    appendIndustrySummary(industryCard, industry.general_context || "");
   } else {
-    if (industry.summary) addText(root, "p", industry.summary);
+    if (industry.bullets?.length) appendIndustryBullets(industryCard, industry.bullets);
+    else if (industry.summary) appendIndustrySummary(industryCard, industry.summary);
     for (const [label, values] of [["Use cases", industry.use_cases], ["Tools", industry.tools]]) {
       if (values?.length) {
-        addText(root, "h3", label);
+        addText(industryCard, "h3", label);
         const list = document.createElement("ul");
         values.forEach((value) => addText(list, "li", typeof value === "string" ? value : value.text));
-        root.append(list);
+        industryCard.append(list);
       }
     }
     if (industry.examples?.length) {
-      addText(root, "h3", "Examples");
-      industry.examples.forEach((example) => addText(root, "p", `${example.company || "Example"}: ${example.what || ""}`));
+      addText(industryCard, "h3", "Examples");
+      industry.examples.forEach((example) => addText(industryCard, "p", `${example.company || "Example"}: ${example.what || ""}`));
     }
-    if (industry.case_study?.text) addText(root, "p", `Case study: ${industry.case_study.text}`);
-    if (industry.project_idea?.text) addText(root, "p", `Project idea: ${industry.project_idea.text}`);
-    if (industry.sources?.length) addText(root, "small", `Local sources: ${industry.sources.join(", ")}`);
-    if (industry.label) addText(root, "p", industry.label, "muted");
-    if (industry.last_reviewed) addText(root, "small", `Last reviewed: ${industry.last_reviewed}`);
+    if (industry.case_study?.text) addText(industryCard, "p", `Case study: ${industry.case_study.text}`);
+    if (industry.project_idea?.text) addText(industryCard, "p", `Project idea: ${industry.project_idea.text}`);
+    if (industry.sources?.length) addText(industryCard, "small", `Local sources: ${industry.sources.join(", ")}`);
+    if (industry.label) addText(industryCard, "p", industry.label, "muted");
+    if (industry.last_reviewed) addText(industryCard, "small", `Last reviewed: ${industry.last_reviewed}`);
     if (industry.source_urls?.length) {
-      addText(root, "h3", "Curated sources");
+      addText(industryCard, "h3", "Curated sources");
       const list = document.createElement("ul");
       industry.source_urls.forEach((url) => addText(list, "li", url));
-      root.append(list);
+      industryCard.append(list);
     }
   }
+  if (conceptHasContent) root.append(conceptCard);
+  root.append(industryCard);
 
   const extraButton = document.createElement("button");
   extraButton.type = "button";
@@ -180,10 +283,13 @@ function renderAnswer(answer) {
   }
 
   if (answer.sources?.length) {
-    addText(root, "h3", "Sources from your library");
+    const sourcesCard = document.createElement("section");
+    sourcesCard.className = "answer-section";
+    addText(sourcesCard, "h3", "Sources in your notes");
     const list = document.createElement("ul");
-    answer.sources.forEach((source) => addText(list, "li", `${source.subject || "Document"} · ${source.file} · page ${source.page}`));
-    root.append(list);
+    answer.sources.forEach((source) => addText(list, "li", `${source.subject || "Document"} · ${source.file} · p.${source.page}`, "source-chip"));
+    sourcesCard.append(list);
+    root.append(sourcesCard);
   }
   const status = answer.validation?.passed ? "claims checked" : "some claims removed or not confirmed";
   const verified = answer.validation?.claims_checked != null
@@ -246,10 +352,11 @@ byId("ask-form").addEventListener("submit", async (event) => {
     const selectedMode = byId("answer-mode").value;
     const mode = selectedMode.startsWith("exam-") ? "exam" : selectedMode === "auto" ? null : selectedMode;
     const marks = selectedMode.startsWith("exam-") ? Number(selectedMode.slice(5)) : null;
+    const answerStyle = document.querySelector('input[name="answer-style"]:checked')?.value || "strict";
     const response = await fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: currentQuestion, mode, marks }),
+      body: JSON.stringify({ query: currentQuestion, mode, marks, answer_style: answerStyle }),
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
@@ -263,3 +370,48 @@ byId("ask-form").addEventListener("submit", async (event) => {
     button.disabled = false;
   }
 });
+
+const styleRadios = document.querySelectorAll('input[name="answer-style"]');
+const styleSummary = document.querySelector(".answer-style-toggle summary");
+const toolbarHint = document.querySelector(".toolbar > small");
+if (styleRadios.length && styleSummary) {
+  styleRadios.forEach((radio) => {
+    radio.addEventListener("change", () => {
+      const isEnriched = radio.value === "enriched";
+      styleSummary.textContent = isEnriched ? "Answer style: Enriched" : "Answer style: Strict";
+      if (toolbarHint) {
+        toolbarHint.textContent = isEnriched
+          ? "Enriched mode: notes + general AI knowledge."
+          : "Answers cite only your uploaded notes.";
+      }
+    });
+  });
+}
+
+const answerMode = byId("answer-mode");
+const answerModeButtons = [...document.querySelectorAll(".answer-mode-option")];
+const answerModeSummary = document.querySelector(".answer-format summary");
+const answerFormatDetails = document.querySelector(".answer-format");
+if (answerMode && answerModeButtons.length && answerModeSummary) {
+  const syncAnswerMode = (value) => {
+    const selected = answerModeButtons.find((option) => option.dataset.answerMode === value)
+      || answerModeButtons[0];
+    answerMode.value = selected.dataset.answerMode;
+    answerModeSummary.textContent = `Answer format: ${selected.textContent.trim()}`;
+    answerModeButtons.forEach((option) => {
+      const isSelected = option === selected;
+      option.classList.toggle("is-selected", isSelected);
+      option.setAttribute("aria-pressed", String(isSelected));
+    });
+  };
+
+  syncAnswerMode(answerMode.value);
+  answerModeButtons.forEach((option) => {
+    option.addEventListener("click", () => {
+      syncAnswerMode(option.dataset.answerMode);
+      answerMode.dispatchEvent(new Event("change", { bubbles: true }));
+      if (answerFormatDetails) answerFormatDetails.open = false;
+      answerModeSummary.focus();
+    });
+  });
+}

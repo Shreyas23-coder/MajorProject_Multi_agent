@@ -13,6 +13,7 @@ class StudyState(TypedDict, total=False):
     user_id: int
     query: str
     answer_v2: bool
+    answer_style: str
     requested_mode: str
     requested_marks: int
     plan: dict[str, Any]

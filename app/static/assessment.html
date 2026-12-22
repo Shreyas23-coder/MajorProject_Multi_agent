@@ -1,24 +1,26 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Assessments · VTU Learning and Career Hub</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/assessment.js" defer></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f8ff">
+  <title>Assessments · VTU Compass</title>
+  <link rel="stylesheet" href="/static/style.css?v=part1-20261106e">
+  <script src="/static/app.js?v=vc-20261016c" defer></script>
+  <script src="/static/assessment.js?v=vc-20261016h" defer></script>
 </head>
-<body>
-  <header class="topbar"><a class="brand" href="/">VTU Learning and Career Hub</a><nav><a href="/static/profile.html">My profile</a><a href="/">Home</a></nav></header>
-  <main class="shell">
-    <div class="toolbar"><div><p class="eyebrow">Phase 2</p><h1>Assessments</h1></div><span id="timer" class="badge"></span></div>
-    <p id="message" class="message" role="status" aria-live="polite"></p>
-    <section id="exam-list" class="panel"><h2>Available exams</h2><div id="exams"></div></section>
+<body class="vc-page vc-assessment-page page-exams">
+  <div id="nav-root"></div>
+  <main class="vc-shell">
+    <p id="message" class="vc-inline-message" role="status" aria-live="polite"></p>
     <section id="attempt-panel" class="hidden">
-      <div class="toolbar"><h2 id="exam-title"></h2><button id="submit-exam" type="button">Submit exam</button></div>
-      <div id="questions"></div>
+      <div class="toolbar attempt-toolbar"><div><p class="eyebrow">Practice session</p><h1 id="exam-title"></h1><p id="question-progress" class="muted"></p></div><div class="attempt-actions"><span id="timer" class="badge"></span> <button id="submit-exam" type="button">Submit exam</button></div></div>
+      <div class="exam-layout">
+        <div><div id="section-tabs" class="section-tabs" aria-label="Exam sections"></div><div id="questions"></div><div class="question-nav"><button id="previous-question" class="button secondary" type="button">← Previous</button><span id="question-position" class="muted"></span><button id="next-question" class="button" type="button">Next question&nbsp; →</button></div></div>
+        <aside class="panel exam-sidebar"><p class="eyebrow">Question palette</p><p class="muted">Tap a number to jump to a question.</p><div id="question-palette" class="question-palette"></div><small>Blue means answered. Revisit questions before submitting.</small></aside>
+      </div>
     </section>
-    <section id="review-panel" class="hidden panel"><h2>Exam review</h2><div id="review"></div></section>
+    <section id="review-panel" class="hidden panel"><p class="eyebrow">Results</p><h2>Exam review</h2><div id="review"></div></section>
   </main>
-  <footer>Answers are graded on the server. Correct answers and explanations appear after submission.</footer>
+  <footer class="vc-footer"><span class="vc-footer-brand">VTU Compass</span><span>Answers are graded on the server. Correct answers and explanations appear after submission.</span></footer>
 </body>
 </html>

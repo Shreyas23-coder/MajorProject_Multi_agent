@@ -2,6 +2,17 @@ const recruiterForm = document.getElementById("recruiter-form");
 const recruiterMessage = document.getElementById("message");
 const candidateRoot = document.getElementById("candidates");
 
+(async () => {
+  const ui = window.VTUCompass;
+  if (!ui) return;
+  const identity = await ui.api("/auth/me");
+  if (!identity.ok) {
+    window.location.replace("/static/login.html");
+    return;
+  }
+  ui.injectNav("recruiter", identity.data);
+})();
+
 recruiterForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   recruiterMessage.textContent = "Ranking opted-in candidates…";

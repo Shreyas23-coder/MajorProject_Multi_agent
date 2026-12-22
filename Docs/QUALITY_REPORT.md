@@ -769,3 +769,30 @@ SOURCES:
 - Docs/06 section 4.4 already mentions `opt_in` and its separate-card rules; it was left unchanged. Docs/03 now records the confirmed choice.
 - No code, tests, configuration, data sources, database, `.env`, dependency lockfiles, or Ollama settings were changed. The allowed Docs/03 and Docs/QUALITY_REPORT.md updates are the only edits.
 - Not tested: UI button rendering/click, manual 1–5 owner rubric, HTTP behavior, and `ollama list`/`ollama ps` CLI execution.
+
+## Interrupted evaluation rerun — 2026-10-14 22:45:57 +05:30
+
+- **Status:** INTERRUPTED by request; not a completed evaluation.
+- **Completed:** 15 of 23 questions have paired v1/v2 metric rows (30 partial rows).
+- **In progress at stop:** Question 16, “Which data quality concerns can affect a machine-learning process?”; no complete metric row was recorded for it.
+- **Metrics:** No aggregate or target pass/fail is reported from this partial run.
+- **Raw partial trace preserved at:** `C:\Users\NISHANTH\AppData\Local\Temp\vtu-agent-simplification-2d2c87caf6c34ed192d50968774b651a.log`.
+- **Process check:** The evaluator process stopped; Ollama remained running. No new benchmark was started.
+
+## Phase 1 answer quality and selected exam formats — 2026-10-29
+
+- Explicit UI format selections route through V2 for that request while Auto mode continues to follow the existing ANSWER_V2 flag; the global default remains unchanged.
+- Improved target detail for 2-, 5-, and 10-mark answers, multi-point cited fallback, default four-point answer guidance, and Study History format labels. Validation no longer deletes a cited claim solely because the validator omitted a verdict; it labels that claim unverified.
+- Added tests/test_phase1_answer_quality.py and expanded tests/test_answer_v2.py.
+- Focused tests: 42 passed. Full suite is not complete because a Phase 2 TestClient startup stalls in the Windows asyncio loopback socketpair fallback before the test body.
+- Real Ollama answer examples are not tested: the local embedding call failed with ConnectionError before retrieval/chat. .env was not read; model settings were untouched.
+- Next: verify the local Ollama service/models, manually inspect Auto and 2/5/10 outputs with real notes, address the isolated Windows TestClient startup hang, then rerun pytest.
+
+- Follow-up verification: pytest with the known end-to-end case deselected also stopped progressing at about 43% and was interrupted. No full-suite pass is claimed.
+
+## Industry bullet and ten-mark follow-up — 2026-10-29
+
+- Industry results now carry a structured bullet list selected by the trend agent from retrieved local notes. The code rejects bullets that are not exact source sentences and falls back to exact cleaned sentences; the Ask and History pages render the bullet list.
+- A 10-mark request now runs two broader retrieval queries with k=12, and final validation fills gaps from distinct, verbatim cited notes up to ten points. If fewer points exist in the retrieved evidence, the response states the supported count.
+- Focused verification: 47 passed. Visual rendering and real local Ollama output remain not tested because the local embedding call previously failed before retrieval.
+- Preserved the local-only industry boundary. No curated trend data, app.db, model settings, .env, database schema, or dependencies were touched.

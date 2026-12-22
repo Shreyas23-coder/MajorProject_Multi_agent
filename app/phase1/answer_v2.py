@@ -8,8 +8,17 @@ from typing import Any
 
 VALID_MODES = {"short", "explain", "exam", "compare"}
 VALID_MARKS = {2, 5, 10}
-MAX_CONTEXT_CHARS = 10_000
+MAX_CONTEXT_CHARS = 8_000
 MAX_CONTEXT_CHUNKS = 12
+
+# Adaptive context budget: 10-mark questions need more context for broader retrieval
+def context_limit_for_marks(marks: int | None) -> int:
+    """Return a conservative character budget for the requested mark count."""
+    if marks == 10:
+        return 16_000  # Allow more chunks for 10-mark breadth
+    if marks == 5:
+        return 10_000
+    return MAX_CONTEXT_CHARS
 
 _COMPARE = re.compile(
     r"\b(?:differences?\s+between|differentiate|distinguished|distinguish|differ|compare|versus|vs\.?)\b",
@@ -18,12 +27,27 @@ _COMPARE = re.compile(
 _SHORT = re.compile(r"\b(?:what\s+is|define|in\s+one\s+line|one[- ]line\s+definition)\b", re.I)
 _EXAM = re.compile(r"\b(?:write\s+(?:a\s+)?(?:short\s+)?note|discuss)\b", re.I)
 _MARKS = re.compile(r"\b(2|5|10)\s*[- ]?\s*marks?\b", re.I)
+_ASYMPTOTIC_TERMS = [
+    ("Big-O", re.compile(r"\bBig[-\s]?O\b", re.I)),
+    ("Big-Theta", re.compile(r"\bBig[-\s]?Theta\b", re.I)),
+    ("Big-Omega", re.compile(r"\bBig[-\s]?Omega\b", re.I)),
+]
 _ENTITY_STOP = re.compile(
     r"\b(?:distinguished|differentiate|differ|for\s+\d+\s*marks?|in\s+\d+\s*marks?|as\s+an?\s+exam\s+answer|in\s+terms\s+of|based\s+on|by)\b.*$",
     re.I,
 )
 _NUMBER = re.compile(r"\b\d+(?:\.\d+)?(?:\s?%|\s?(?:kb|mb|gb|ms|s|hz))?\b", re.I)
 _ACRONYM = re.compile(r"\b[A-Z][A-Z0-9]{1,}(?:[-/][A-Z0-9]+)*\b")
+_SCOPE_STOPWORDS = {
+    "a", "about", "after", "also", "among", "an", "and", "are", "as", "at",
+    "be", "between", "by", "can", "could", "describe", "described", "different",
+    "differentiate", "distinguish", "distinguished", "do", "does", "during", "explain",
+    "for", "from", "give", "how", "in", "into", "is", "it", "its", "main", "me",
+    "of", "on", "or", "please", "should", "that", "the", "their", "them", "these",
+    "this", "those", "to", "use", "used", "using", "what", "when", "where", "which",
+    "who", "why", "with", "would", "write", "your", "current", "define", "versus",
+}
+_SHORT_TOPIC_ACRONYMS = {"ai", "ml", "os", "db", "ui", "ux"}
 
 
 def select_mode(
@@ -42,15 +66,30 @@ def select_mode(
         mark_match = _MARKS.search(query)
         if mark_match or _EXAM.search(query):
             rule_mode = "exam"
-        elif _SHORT.search(query):
+        elif _SHORT.match(query):
             rule_mode = "short"
 
-    candidate = requested_mode if isinstance(requested_mode, str) and requested_mode in VALID_MODES else rule_mode
+    explicit_mode = (
+        requested_mode
+        if isinstance(requested_mode, str) and requested_mode in VALID_MODES
+        else None
+    )
+    try:
+        explicit_marks = int(requested_marks) if requested_marks is not None else None
+    except (TypeError, ValueError):
+        explicit_marks = None
+    if explicit_mode:
+        candidate = explicit_mode
+    elif explicit_marks in VALID_MARKS:
+        # A mark count selected in the UI is itself an explicit exam request.
+        candidate = "exam"
+    else:
+        candidate = rule_mode
     if candidate is None:
         candidate = planner_mode if isinstance(planner_mode, str) and planner_mode in VALID_MODES else "explain"
 
     marks: int | None = None
-    for value in (requested_marks, _mark_from_query(query), planner_marks):
+    for value in (explicit_marks, _mark_from_query(query), planner_marks):
         try:
             parsed = int(value) if value is not None else None
         except (TypeError, ValueError):
@@ -70,13 +109,13 @@ def _mark_from_query(query: str) -> int | None:
 
 def _clean_entity(value: str) -> str:
     value = _ENTITY_STOP.sub("", value).strip(" \t\r\n.,:;!?()[]{}\"'")
-    value = re.sub(r"^(?:the\s+)+", "", value, flags=re.I)
+    value = re.sub(r"^(?:(?:the|a|an)\s+)+", "", value, flags=re.I)
     value = re.sub(r"\s+", " ", value)
     return value[:80].strip()
 
 
 def compare_entities(query: str, planner_entities: Any = None) -> list[str]:
-    """Extract two short comparison terms where the question wording allows it."""
+    """Extract up to three short comparison terms where the wording allows it."""
     lowered = query.strip()
     candidates: list[str] = []
 
@@ -90,22 +129,38 @@ def compare_entities(query: str, planner_entities: Any = None) -> list[str]:
         lowered,
         re.I,
     )
-    match = between or versus or compare or distinguished
+    differ_from = re.search(
+        r"\b(?:how\s+(?:does|do|is|are)\s+)?(.+?)\s+(?:differ|differs|differentiate|distinguish)\s+from\s+(.+?)(?:\?|$)",
+        lowered,
+        re.I,
+    )
+    distinguish_from = re.search(
+        r"\bdistinguish(?:es|ed)?\s+(.+?)\s+from\s+(.+?)(?:\?|$)", lowered, re.I
+    )
+    list_differ = re.search(r"\bhow\s+do\s+(.+?)\s+differ(?:\s+from\s+each\s+other)?\b", lowered, re.I)
+    match = between or versus or compare or distinguished or differ_from or distinguish_from
     if match:
         candidates = [_clean_entity(match.group(1)), _clean_entity(match.group(2))]
+    elif list_differ:
+        terms = re.sub(r"^(?:the\s+)?", "", list_differ.group(1), flags=re.I)
+        candidates = [
+            _clean_entity(re.sub(r"^and\s+", "", value, flags=re.I))
+            for value in re.split(r"\s*,\s*|\s+and\s+", terms)
+            if _clean_entity(re.sub(r"^and\s+", "", value, flags=re.I))
+        ][:3]
 
-    if len(candidates) != 2 and isinstance(planner_entities, list):
+    if len(candidates) < 2 and isinstance(planner_entities, list):
         candidates = [
             _clean_entity(value)
             for value in planner_entities
             if isinstance(value, str) and _clean_entity(value)
-        ][:2]
+        ][:3]
 
     unique: list[str] = []
     for candidate in candidates:
         if candidate and candidate.casefold() not in {item.casefold() for item in unique}:
             unique.append(candidate)
-    return unique[:2]
+    return unique[:3]
 
 
 def make_sub_queries(
@@ -113,31 +168,95 @@ def make_sub_queries(
     mode: str,
     topic: str,
     rewritten_query: str,
+    marks: int | None = None,
     entities: Sequence[str] = (),
     planner_queries: Any = None,
 ) -> list[str]:
     """Build a small, bounded set of focused retrieval queries."""
+    topic_text = topic.strip()
+    expanded_topic = (
+        "artificial intelligence"
+        if topic_text.casefold() in {"ai", "a.i."}
+        else topic_text
+    )
     if isinstance(planner_queries, list):
         supplied = [
             value.strip()
             for value in planner_queries
             if isinstance(value, str) and value.strip()
         ][:3]
-        if supplied:
-            return list(dict.fromkeys(supplied))
-
-    if mode == "compare" and len(entities) >= 2:
-        first, second = entities[:2]
-        generated = [
-            f"{first} definition and characteristics",
-            f"{second} definition and characteristics",
-            f"{first} {second} differences comparison",
-        ]
+        generated = supplied
+    elif mode == "compare" and len(entities) >= 2:
+        generated = [f"{entity} definition and characteristics" for entity in entities[:2]]
+        generated.append(f"{' '.join(entities)} differences comparison")
+    elif mode == "exam" and marks == 10:
+        base_query = rewritten_query.strip() or topic.strip()
+        detail_topic = expanded_topic
+        if expanded_topic.casefold() == topic_text.casefold():
+            detail_topic = topic_text
+        detail_prefix = f"{detail_topic} definition " if topic_text.casefold() in {"ai", "a.i."} else f"{detail_topic} "
+        detail_query = (
+            f"{detail_prefix}principles components types methods processes applications "
+            "advantages limitations"
+        ).strip()
+        generated = [base_query, detail_query]
     else:
-        generated = [rewritten_query.strip() or topic.strip()]
-        if topic.strip() and topic.casefold() not in generated[0].casefold():
-            generated.append(f"{topic.strip()} key points and definition")
+        notations = [
+            name for name, pattern in _ASYMPTOTIC_TERMS if pattern.search(rewritten_query)
+        ]
+        if len(notations) >= 2:
+            generated = [f"{name} definition and asymptotic bound" for name in notations]
+        else:
+            parts = [
+                part.strip(" \t\r\n,;.")
+                for part in re.split(
+                    r",?\s+\band\b\s+(?=(?:what|how|why|when|where|which|who|define|explain|describe)\b)",
+                    rewritten_query.strip(),
+                    flags=re.I,
+                )
+                if part.strip(" \t\r\n,;.")
+            ]
+            generated = parts[:3] if len(parts) > 1 else [rewritten_query.strip() or topic.strip()]
+            if len(generated) == 1 and topic.strip() and topic.casefold() not in generated[0].casefold():
+                generated.append(f"{topic.strip()} key points and definition")
+    if (
+        topic_text.casefold() in {"ai", "a.i."}
+        and not any("artificial intelligence" in query.casefold() for query in generated)
+    ):
+        generated = [*generated[:2], "Artificial intelligence definition, key concepts, and applications"]
     return list(dict.fromkeys(value for value in generated if value))[:3]
+
+
+def has_topic_evidence(query: str, chunks: Sequence[Mapping[str, Any]]) -> bool:
+    """Require a retrieved note to contain a substantive query term.
+
+    Semantic similarity alone can return unrelated pages that share a location or
+    broad wording. Preserve acronym-only questions such as "Define TCP" while
+    ignoring title-cased place names as evidence for a topic.
+    """
+    query_terms: set[str] = set()
+    token_pattern = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[-/][A-Za-z0-9]+)*")
+    for match in token_pattern.finditer(query):
+        raw = match.group(0)
+        folded = raw.casefold()
+        if folded in _SCOPE_STOPWORDS:
+            continue
+        if len(raw) < 3 and not raw.isupper() and folded not in _SHORT_TOPIC_ACRONYMS:
+            continue
+        if (
+            raw[0].isupper()
+            and not raw.isupper()
+            and not any(char in raw for char in "-/")
+            and folded not in _SHORT_TOPIC_ACRONYMS
+        ):
+            continue
+        query_terms.add(folded)
+    if not query_terms:
+        return False
+
+    context = " ".join(str(chunk.get("document", "")) for chunk in chunks)
+    context_terms = {match.group(0).casefold() for match in token_pattern.finditer(context)}
+    return bool(query_terms & context_terms)
 
 
 def merge_chunk_hits(hit_lists: Sequence[Sequence[Mapping[str, Any]]]) -> list[dict[str, Any]]:
@@ -275,6 +394,7 @@ def section_claims(sections: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]
                         "kind": "row",
                         "claim": " | ".join(str(cell) for cell in cells),
                         "cites": row.get("cites", []),
+                        "source": row.get("source", "notes" if row.get("cites") else "general"),
                     }
                 )
         else:
@@ -287,6 +407,7 @@ def section_claims(sections: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]
                         "kind": "item",
                         "claim": str(item.get("text", "")),
                         "cites": item.get("cites", []),
+                        "source": item.get("source", "notes" if item.get("cites") else "general"),
                     }
                 )
     return claims

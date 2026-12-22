@@ -1,0 +1,34 @@
+id: CP001
+title: Two Sum
+language: python
+function_name: two_sum
+difficulty: easy
+topic: Arrays and hash maps
+statement: >-
+  Given a list of integers and a target, return the two distinct indices whose
+  values add up to the target. Exactly one solution exists. Return the smaller
+  index first.
+starter_code: |
+  def two_sum(nums, target):
+      # Return the two indices whose values add to target.
+      pass
+reference_solution: |
+  def two_sum(nums, target):
+      seen = {}
+      for index, value in enumerate(nums):
+          needed = target - value
+          if needed in seen:
+              return [seen[needed], index]
+          seen[value] = index
+      return []
+tests:
+  - input: [[2, 7, 11, 15], 9]
+    expected: [0, 1]
+  - input: [[3, 2, 4], 6]
+    expected: [1, 2]
+  - input: [[-1, 5, 8, 3], 2]
+    expected: [0, 3]
+    hidden: true
+  - input: [[4, 4], 8]
+    expected: [0, 1]
+    hidden: true

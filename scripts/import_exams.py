@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -30,12 +31,25 @@ def validate_sections(sections: Any) -> list[dict[str, Any]]:
                 raise ValueError(f"unknown MCQ skill: {skill!r}")
             if not isinstance(count, int) or count < 1:
                 raise ValueError("MCQ section count must be a positive integer")
-            normalized.append({"type": "mcq", "skill": skill, "count": count})
+            name = str(section.get("name", "")).strip()
+            topics = section.get("topics") or []
+            if not isinstance(topics, list) or any(not str(topic).strip() for topic in topics):
+                raise ValueError("MCQ section topics must be a list of non-empty names")
+            normalized_section = {"type": "mcq", "skill": skill, "count": count}
+            if name:
+                normalized_section["name"] = name
+            if topics:
+                normalized_section["topics"] = [str(topic).strip() for topic in topics]
+            normalized.append(normalized_section)
         elif section.get("type") == "coding":
             problems = section.get("problems")
             if not isinstance(problems, list) or not problems or not all(str(item).strip() for item in problems):
                 raise ValueError("coding sections need one or more problem IDs")
-            normalized.append({"type": "coding", "problems": [str(item).strip() for item in problems]})
+            normalized_section = {"type": "coding", "problems": [str(item).strip() for item in problems]}
+            name = str(section.get("name", "")).strip()
+            if name:
+                normalized_section["name"] = name
+            normalized.append(normalized_section)
         else:
             raise ValueError(f"unsupported section type: {section.get('type')!r}")
     return normalized
@@ -76,8 +90,11 @@ def main() -> int:
                     "semester": item.get("semester"),
                     "duration_min": duration,
                     "sections": sections,
+                    "available_on": str(item.get("available_on", "")).strip() or None,
                 }
             )
+            if normalized[-1]["available_on"]:
+                date.fromisoformat(normalized[-1]["available_on"])
     except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
         print(f"Exam configuration is invalid: {exc}", file=sys.stderr)
         return 1
@@ -89,17 +106,31 @@ def main() -> int:
         with connection:
             for item in normalized:
                 sections_json = json.dumps(item["sections"], ensure_ascii=False)
-                exists = connection.execute(
-                    "SELECT 1 FROM exams WHERE title = ? AND sections_json = ? LIMIT 1",
-                    (item["title"], sections_json),
+                existing = connection.execute(
+                    "SELECT id, semester, duration_min, sections_json, available_on FROM exams WHERE title = ? LIMIT 1",
+                    (item["title"],),
                 ).fetchone()
-                if exists:
-                    continue
-                connection.execute(
-                    "INSERT INTO exams (title, semester, duration_min, sections_json) VALUES (?, ?, ?, ?)",
-                    (item["title"], item["semester"], item["duration_min"], sections_json),
-                )
-                imported += 1
+                values = (item["semester"], item["duration_min"], sections_json, item["available_on"])
+                if existing:
+                    current = tuple(existing[key] for key in ("semester", "duration_min", "sections_json", "available_on"))
+                    if current == values:
+                        continue
+                    has_attempts = connection.execute(
+                        "SELECT 1 FROM attempts WHERE exam_id = ? LIMIT 1", (existing["id"],)
+                    ).fetchone()
+                    if has_attempts:
+                        raise ValueError(f"Cannot change seeded exam {item['title']!r}; attempts already exist.")
+                    connection.execute(
+                        "UPDATE exams SET semester = ?, duration_min = ?, sections_json = ?, available_on = ? WHERE id = ?",
+                        (*values, existing["id"]),
+                    )
+                    imported += 1
+                else:
+                    connection.execute(
+                        "INSERT INTO exams (title, semester, duration_min, sections_json, available_on) VALUES (?, ?, ?, ?, ?)",
+                        (item["title"], *values),
+                    )
+                    imported += 1
     finally:
         connection.close()
     print(f"Added {imported} exam definitions to app.db.")

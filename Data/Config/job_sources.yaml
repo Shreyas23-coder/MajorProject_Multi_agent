@@ -1,0 +1,38 @@
+sources:
+  - name: LinkedIn
+    aliases: [linkedin]
+  - name: Indeed
+    aliases: [indeed]
+  - name: Naukri
+    aliases: [naukri]
+  - name: Glassdoor
+    aliases: [glassdoor]
+  - name: Internshala
+    aliases: [internshala]
+  - name: Foundit
+    aliases: [foundit, monster]
+  - name: Shine
+    aliases: [shine]
+  - name: Wellfound
+    aliases: [wellfound, angelist]
+  - name: Cutshort
+    aliases: [cutshort]
+  - name: Apna Jobs
+    aliases: [apna jobs, apna]
+  - name: Company site
+    aliases: []
+    direct_only: true
+unsafe_link_hosts:
+  - forms.gle
+  - docs.google.com/forms
+  - bit.ly
+  - tinyurl.com
+  - t.me
+  - wa.me
+  - linktr.ee
+hide_phrases:
+  - registration fee
+  - security deposit
+  - processing fee
+  - pay to apply
+  - pay to get the job

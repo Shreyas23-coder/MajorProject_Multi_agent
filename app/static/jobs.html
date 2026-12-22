@@ -1,18 +1,102 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Recommended jobs · VTU Learning and Career Hub</title>
-  <link rel="stylesheet" href="/static/style.css"><script src="/static/jobs.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f8ff">
+  <title>Career match · VTU Compass</title>
+  <link rel="stylesheet" href="/static/style.css?v=part1-20261106e">
+  <script src="/static/app.js?v=vc-20261016c" defer></script>
+  <script src="/static/js/demo-data.js?v=vc-20261016a" defer></script>
+  <script src="/static/js/jobs.js?v=vc-20261029b" defer></script>
 </head>
-<body>
-  <header class="topbar"><a class="brand" href="/">VTU Learning and Career Hub</a><nav><a href="/static/profile.html">My profile</a><a href="/static/paste_jd.html">Paste a job description</a></nav></header>
-  <main class="shell"><p class="eyebrow">Phase 2</p><h1>Jobs for your skills</h1>
-    <p>Recommendations use your assessment profile. Live search needs Adzuna credentials in your local <code>.env</code>.</p>
-    <button id="find-jobs" type="button">Find relevant jobs</button>
-    <p id="message" class="message" role="status" aria-live="polite"></p>
-    <div id="jobs"></div>
+<body class="vc-page vc-jobs-page">
+  <div id="nav-root"></div>
+  <main class="vc-shell">
+    <section class="vc-page-heading vc-jobs-heading">
+      <div>
+        <p class="vc-eyebrow"><span></span> Career match</p>
+        <h1>Jobs ranked by <span>your fit</span></h1>
+        <p class="vc-subtitle">Entry-level roles scored against your skill profile. Matched skills in green, gaps in rose.</p>
+      </div>
+    </section>
+    <div class="vc-jobs-actions vc-jobs-toolbar">
+      <button id="refresh-jobs" class="vc-button vc-button-primary" type="button">Refresh jobs <span class="vc-arrow-chip"></span></button>
+      <div id="job-source-mode" class="vc-job-source-mode" role="group" aria-label="Choose job source mode">
+        <button id="job-source-tab-credible" type="button" data-source-mode="credible" aria-pressed="false">Credible only (<span id="credible-source-count">0</span>)</button>
+        <button id="job-source-tab-all" type="button" data-source-mode="all" aria-pressed="true">All sources (<span id="all-source-count">0</span>)</button>
+      </div>
+      <a class="vc-button vc-button-secondary" href="/static/paste_jd.html">Paste a Job Description</a>
+      <button id="open-saved" class="vc-saved-button" type="button"><span id="saved-icon"></span><span id="saved-count">Saved (0)</span></button>
+    </div>
+    <section id="job-preferences" class="vc-card vc-job-preferences" aria-labelledby="job-preferences-heading">
+      <div class="vc-job-preferences-heading">
+        <div>
+          <p class="vc-card-kicker">PERSONALIZE YOUR SEARCH</p>
+          <h2 id="job-preferences-heading">What roles are you looking for?</h2>
+          <p class="vc-muted-small">Choose up to three roles. Leave them blank to use your assessed skills.</p>
+        </div>
+        <span class="vc-preferences-count" id="roles-count">0 / 3 roles</span>
+      </div>
+      <div id="role-chips" class="vc-role-chips" role="group" aria-label="Choose up to three job roles"></div>
+      <div class="vc-job-preferences-fields">
+        <label>Keywords
+          <input id="job-keywords" type="text" maxlength="240" placeholder="e.g. Python, React, SQL">
+        </label>
+        <label>Location
+          <input id="job-location" type="text" maxlength="160" placeholder="e.g. Bengaluru">
+        </label>
+        <label>Level
+          <select id="job-level">
+            <option value="fresher">Fresher</option>
+            <option value="internship">Internship</option>
+          </select>
+        </label>
+      </div>
+      <div class="vc-job-preferences-actions">
+        <button id="save-job-search" class="vc-button vc-button-primary" type="button">Save and search <span class="vc-arrow-chip"></span></button>
+        <button id="use-my-skills" class="vc-button vc-button-secondary" type="button">Use my skills instead</button>
+      </div>
+    </section>
+    <div id="jobs-notice" class="vc-jobs-notice" role="status" aria-live="polite"></div>
+    <section id="jobs-empty" class="vc-card vc-jobs-empty">
+      <span class="vc-empty-icon" id="empty-jobs-icon"></span>
+      <h2>Find jobs that fit your skill profile</h2>
+      <p>Refresh to match your assessed skills with entry-level roles.</p>
+      <button class="vc-button vc-button-primary" type="button" data-refresh>Refresh jobs <span class="vc-arrow-chip"></span></button>
+    </section>
+    <section id="jobs-results" class="vc-jobs-results" hidden>
+      <div id="jobs-summary" class="vc-jobs-summary" hidden></div>
+      <div class="vc-results-heading">
+        <h2 id="fresh-heading">Last 7 days</h2>
+        <span id="fresh-count" class="vc-mini-label">0 jobs</span>
+      </div>
+      <p id="searched-for" class="vc-searched-for" hidden></p>
+      <div id="top-matches" class="vc-job-grid"></div>
+      <section id="stretch-section" class="vc-stretch-section">
+        <div class="vc-results-heading"><h2 id="stretch-heading">8 to 15 days</h2><span id="stretch-subtitle" class="vc-muted-small">0 jobs</span></div>
+        <div id="stretch-roles" class="vc-job-grid"></div>
+      </section>
+      <section id="older-section" class="vc-stretch-section" hidden>
+        <div class="vc-results-heading"><h2 id="older-heading">Older (16 to 30 days)</h2><span id="older-count" class="vc-muted-small">0 jobs</span></div>
+        <div id="older-jobs" class="vc-job-grid"></div>
+      </section>
+      <p id="jobs-updated" class="vc-visually-hidden"></p>
+      <button id="show-more-jobs" class="vc-button vc-button-secondary vc-show-more" type="button" hidden>Show more</button>
+    </section>
+    <footer class="vc-jobs-footer">
+      <a href="https://www.openwebninja.com/api/jsearch" target="_blank" rel="noopener noreferrer">Jobs via JSearch <span id="jsearch-icon"></span></a>
+      <span id="jobs-footnote">Recommendations use your server-side skill profile.</span>
+    </footer>
   </main>
-  <footer id="attribution">Jobs by Adzuna</footer>
+
+  <div id="saved-backdrop" class="vc-overlay-backdrop" hidden></div>
+  <aside id="saved-panel" class="vc-saved-panel" aria-labelledby="saved-heading" aria-hidden="true">
+    <div class="vc-saved-panel-heading">
+      <div><p class="vc-card-kicker">Your shortlist</p><h2 id="saved-heading">Saved jobs</h2></div>
+      <button id="close-saved" class="vc-icon-button" type="button" aria-label="Close saved jobs">×</button>
+    </div>
+    <div id="saved-list" class="vc-saved-list"></div>
+  </aside>
 </body>
 </html>

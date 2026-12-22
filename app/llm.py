@@ -17,6 +17,10 @@ _CLIENT = ollama.Client(host=OLLAMA_HOST, timeout=120)
 class LocalModelError(RuntimeError):
     """Raised when the local Ollama service cannot complete a request."""
 
+    def __init__(self, message: str, *, reason: str = "unavailable") -> None:
+        super().__init__(message)
+        self.reason = reason
+
 
 def chat(
     messages: Sequence[Mapping[str, str]],
@@ -25,6 +29,8 @@ def chat(
     json_mode: bool = False,
     think: bool = False,
     timeout: int = 120,
+    num_predict: int | None = None,
+    keep_alive: int | str | None = None,
 ) -> str | dict[str, Any] | list[Any]:
     """Call the configured local chat model, defensively parsing JSON output."""
     if not messages:
@@ -33,21 +39,28 @@ def chat(
         raise ValueError("Project chat temperature must be between 0 and 0.3.")
     if timeout < 1:
         raise ValueError("Timeout must be a positive number of seconds.")
+    if num_predict is not None and not 1 <= num_predict <= 4096:
+        raise ValueError("num_predict must be between 1 and 4096 when provided.")
 
     started = time.perf_counter()
     request_messages = [dict(message) for message in messages]
     options = {"temperature": temperature, "num_ctx": 4096}
+    if num_predict is not None:
+        options["num_predict"] = num_predict
     client = _CLIENT if timeout == 120 else ollama.Client(host=OLLAMA_HOST, timeout=timeout)
     close_client = timeout != 120
     for attempt in range(2 if json_mode else 1):
         try:
-            response = client.chat(
-                model=OLLAMA_MODEL,
-                messages=request_messages,
-                format="json" if json_mode else None,
-                think=think,
-                options=options,
-            )
+            chat_request = {
+                "model": OLLAMA_MODEL,
+                "messages": request_messages,
+                "format": "json" if json_mode else None,
+                "think": think,
+                "options": options,
+            }
+            if keep_alive is not None:
+                chat_request["keep_alive"] = keep_alive
+            response = client.chat(**chat_request)
             content = response.message.content
             if not json_mode:
                 print(f"Ollama chat completed in {time.perf_counter() - started:.2f}s")
@@ -74,8 +87,10 @@ def chat(
             if attempt == (1 if json_mode else 0):
                 if close_client:
                     client.close()
+                reason = "timeout" if "timeout" in type(exc).__name__.casefold() else "unavailable"
                 raise LocalModelError(
-                    "The local Ollama model is unavailable. Check that Ollama is running and the configured model is installed."
+                    "The local Ollama model is unavailable. Check that Ollama is running and the configured model is installed.",
+                    reason=reason,
                 ) from None
 
     if close_client:

@@ -16,6 +16,40 @@ def connect_db() -> sqlite3.Connection:
     return connection
 
 
+def ensure_job_preferences_schema(connection: sqlite3.Connection) -> None:
+    """Create the job-preferences table for an initialized or temporary DB."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS job_preferences (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id),
+            roles_json TEXT NOT NULL DEFAULT '[]',
+            keywords TEXT NOT NULL DEFAULT '',
+            location TEXT NOT NULL DEFAULT '',
+            level TEXT NOT NULL DEFAULT 'fresher',
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+
+
+def ensure_api_usage_reservations_schema(connection: sqlite3.Connection) -> None:
+    """Create short-lived provider quota reservations without recording calls."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS api_usage_reservations (
+            reservation_id TEXT PRIMARY KEY,
+            day TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            reserved_at TEXT NOT NULL
+        ) WITHOUT ROWID
+        """
+    )
+    connection.execute(
+        """CREATE INDEX IF NOT EXISTS idx_api_usage_reservations_provider_day
+           ON api_usage_reservations(provider, day)"""
+    )
+
+
 def init_db() -> None:
     """Create the shared app and document-chunk tables if needed."""
     connection = connect_db()
@@ -268,6 +302,7 @@ def init_db() -> None:
                 ) WITHOUT ROWID
                 """
             )
+            ensure_api_usage_reservations_schema(connection)
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS match_results (
@@ -282,6 +317,7 @@ def init_db() -> None:
                 ) WITHOUT ROWID
                 """
             )
+            ensure_job_preferences_schema(connection)
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_attempts_user_status ON attempts(user_id, status)"
             )
@@ -313,6 +349,15 @@ def init_db() -> None:
             )
             connection.execute(
                 "INSERT OR IGNORE INTO schema_migrations (version) VALUES (4)"
+            )
+            exam_columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(exams)").fetchall()
+            }
+            if "available_on" not in exam_columns:
+                connection.execute("ALTER TABLE exams ADD COLUMN available_on TEXT")
+            connection.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version) VALUES (5)"
             )
     finally:
         connection.close()
